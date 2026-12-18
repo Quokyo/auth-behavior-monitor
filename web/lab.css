@@ -1,0 +1,604 @@
+.lab {
+  --lab-gap: 24px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.lab p {
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.lab .labStart {
+  display: grid;
+  grid-template-columns: minmax(168px, 216px) 112px auto minmax(184px, 1fr);
+  gap: 8px 12px;
+  align-items: end;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.labStart label {
+  color: var(--sub);
+  min-width: 0;
+  gap: 4px;
+}
+.lab .labStart :is(input, select) {
+  height: 40px;
+  padding: 8px 12px;
+  width: 100%;
+  color: var(--ink);
+  background: var(--card);
+  font-size: 14px;
+}
+.lab .labStart input {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.lab .labStart input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.labStart .labHistory {
+  width: 100%;
+  justify-self: end;
+  max-width: 396px;
+}
+.labStart .labHint {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+.labStart .labHint .link {
+  margin-left: 4px;
+  font-size: inherit;
+}
+.labEmpty {
+  padding: 32px var(--lab-gap);
+}
+.labEmpty p {
+  max-width: 72ch;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 24px;
+}
+.labReportHead,
+.labBar,
+.labObserve,
+.labExports {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.labVerdict {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+.labVerdict a {
+  font-size: 13px;
+  color: var(--sub);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.labVerdict a:hover {
+  text-decoration-color: currentColor;
+}
+.lab .labGate {
+  scroll-margin-top: 16px;
+}
+.lab .labReportHead h2 {
+  font-size: 20px;
+}
+.labReportHead p,
+.labObserve p {
+  margin-top: 4px;
+}
+.lab .labExports {
+  color: var(--sub);
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.labExports a,
+.labExports button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sub);
+  font-weight: 500;
+}
+.labExports a:hover,
+.labExports button:hover {
+  color: var(--accent);
+}
+.labExports button {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+}
+.lab .labComparison,
+.lab .labGate {
+  padding: 20px var(--lab-gap);
+}
+.lab .labComparison > p,
+.lab .labGate > p {
+  margin-top: 12px;
+}
+.lab .labModes {
+  flex-wrap: nowrap;
+}
+.lab .labModes button:hover {
+  color: var(--ink);
+}
+.labDifference {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  margin: 20px 0;
+  line-height: 20px;
+}
+.labDifference strong {
+  font-weight: 400;
+  font-size: 36px;
+  letter-spacing: -0.02em;
+  line-height: 44px;
+}
+.labDifference small {
+  display: block;
+  font: 500 12px/20px var(--mono);
+}
+.lab table {
+  table-layout: fixed;
+  white-space: normal;
+}
+.lab table :is(td, th) {
+  padding: 12px 8px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 400;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+.lab table th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.lab table :is(th, td):last-child {
+  padding-right: 0;
+}
+.lab table thead th {
+  color: var(--sub);
+  font-size: 13px;
+  vertical-align: bottom;
+  padding-block: 0 8px;
+  border-top: 0;
+}
+.lab table tbody th {
+  font-size: 14px;
+}
+.lab table td small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  margin-top: 0;
+  color: var(--muted);
+}
+.lab table tbody tr:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.lab .labPlotTable th:first-child {
+  width: 26%;
+}
+.lab .labPlotTable th:nth-child(2),
+.lab .labPlotTable th:last-child {
+  width: 18%;
+  text-align: center;
+}
+.lab .labPlotTable td {
+  text-align: center;
+}
+.lab .labPlotTable td:last-child strong {
+  color: var(--accent);
+}
+.labLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.labLegend::before {
+  content: "";
+  background: var(--sub);
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+.labLegend.labRight::before {
+  border-radius: 50%;
+  background: var(--accent);
+}
+.labRatio {
+  display: block;
+}
+.labRatio strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.lab .labPlotTable .labRatio strong {
+  font-size: 17px;
+}
+.lab .labPlotTable .labRatio small {
+  margin-top: 4px;
+}
+.labPlot {
+  display: block;
+  overflow: visible;
+}
+.labAxis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font: 500 12px/20px var(--mono);
+}
+.lab .labAxis span:nth-child(2) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.lab .labAxis {
+  position: relative;
+}
+.lab summary {
+  font-weight: 500;
+  cursor: pointer;
+  line-height: 24px;
+}
+.lab summary::marker {
+  color: var(--muted);
+}
+.lab summary:hover {
+  color: var(--accent);
+}
+.labDelays {
+  margin-top: 12px;
+  color: var(--sub);
+}
+.labDelays summary {
+  font-size: 13px;
+}
+.lab .labTable {
+  margin-top: 16px;
+}
+.lab .labTable + p {
+  margin-top: 12px;
+}
+.lab .labTiming th:first-child {
+  width: 38%;
+}
+.lab .labConditions th:first-child {
+  width: 32%;
+}
+.lab .labConditions td:last-child {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lab .labFail,
+.lab .labTable .labFail {
+  color: var(--warn);
+}
+.lab .labObserve {
+  padding-inline: var(--lab-gap);
+}
+.labObserve h3 {
+  font-weight: 500;
+  font-size: 16px;
+}
+.lab .labDetails details + details {
+  border-top: 1px solid var(--line);
+}
+.lab .labDetails summary {
+  padding: 16px var(--lab-gap);
+  font-size: 15px;
+}
+.lab .labDetails details > div {
+  padding: 0 var(--lab-gap) 20px;
+}
+.lab .labDetails details p + p {
+  margin-top: 8px;
+}
+.labDetails .labTable:first-child {
+  margin-top: 0;
+}
+.lab .labVariants th:first-child {
+  width: 26%;
+}
+.lab .labSplits th:first-child {
+  width: 32%;
+}
+.labDigests {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.labDigests dd {
+  overflow-wrap: anywhere;
+  font: 500 12px/20px var(--mono);
+}
+.lab .labFoot {
+  color: var(--muted);
+}
+.labPrintOnly {
+  display: none;
+}
+
+@media screen and (max-width: 1180px) {
+  .lab {
+    --lab-gap: 16px;
+    gap: 16px;
+  }
+  .lab .labStart {
+    grid-template-columns: 176px 108px auto minmax(0, 1fr);
+  }
+  .lab .labPlotTable th:nth-child(2),
+  .lab .labPlotTable th:last-child {
+    width: 22%;
+  }
+}
+@media screen and (max-width: 760px) {
+  .lab .labStart {
+    grid-template-columns: minmax(0, 1fr) 116px;
+    gap: 12px;
+  }
+  .labStart .primary,
+  .labStart .labHistory {
+    grid-column: 1/-1;
+  }
+  .labStart .labHistory {
+    max-width: none;
+    order: 2;
+  }
+  .labStart .labHint {
+    order: 1;
+  }
+  .lab .labStart :is(input, select) {
+    font-size: 16px;
+    padding: 8px;
+  }
+  .lab .labStart .labHistory select {
+    font-size: 14px;
+  }
+  .lab .labReportHead,
+  .lab .labBar {
+    gap: 8px;
+  }
+  .lab .labExports {
+    gap: 12px;
+  }
+  .labExports button {
+    padding-left: 12px;
+  }
+  .lab .labComparison,
+  .lab .labGate {
+    padding: 16px;
+  }
+  .lab .labModes {
+    width: 100%;
+    margin-top: 4px;
+  }
+  .lab .labModes button {
+    min-width: 0;
+    flex: 1;
+    padding: 4px;
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .labDifference {
+    margin: 16px 0;
+    gap: 4px;
+  }
+  .labDifference strong {
+    font-size: 28px;
+    line-height: 36px;
+  }
+  .labDifference small {
+    font-size: 11px;
+  }
+  .lab table :is(th, td) {
+    padding: 8px 4px;
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .lab table td small {
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .lab table :is(thead, tbody) th {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .lab :is(.labPlotTable, .labConditions, .labVariants) :is(tbody, thead),
+  .lab :is(.labPlotTable, .labConditions, .labVariants) {
+    display: block;
+  }
+  .lab :is(.labPlotTable, .labConditions, .labVariants) tr {
+    display: grid;
+    grid-template-columns: 1fr minmax(60px, 1.3fr) 1fr;
+    column-gap: 8px;
+    align-items: center;
+    padding-block: 12px;
+  }
+  .lab :is(.labPlotTable, .labConditions, .labVariants) tbody tr {
+    border-top: 1px solid var(--line);
+    row-gap: 8px;
+  }
+  .lab :is(.labPlotTable, .labConditions, .labVariants) thead tr {
+    padding: 0 0 8px;
+  }
+  .lab :is(.labPlotTable, .labConditions, .labVariants) tr :is(td, th):nth-child(n) {
+    padding: 0;
+    border: none;
+    width: auto;
+    min-width: 0;
+  }
+  .lab :is(.labPlotTable, .labConditions, .labVariants) tbody th:first-child {
+    grid-column: 1/-1;
+    text-align: left;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .lab :is(.labPlotTable, .labConditions) thead th:first-child {
+    display: none;
+  }
+  .lab .labPlotTable .labRatio strong {
+    font-size: 16px;
+  }
+  .lab .labPlotTable .labRatio small {
+    margin-top: 2px;
+  }
+  .labLegend {
+    gap: 4px;
+  }
+  .lab .labAxis {
+    font-size: 11px;
+  }
+  .lab .labAxis span:nth-child(2) {
+    display: none;
+  }
+  .lab .labConditions tr {
+    grid-template-columns: 1fr 1fr 0.8fr 1fr;
+    gap: 4px;
+  }
+  .lab .labConditions tr :is(th, td):nth-child(n + 2) {
+    text-align: right;
+  }
+  .lab .labConditions td:last-child {
+    white-space: normal;
+    font-size: 12px;
+  }
+  .lab .labRatio strong {
+    font-size: 14px;
+  }
+  .lab .labObserve {
+    padding-inline: 0;
+    gap: 12px;
+  }
+  .labObserve .secondary {
+    width: 100%;
+  }
+  .lab .labDetails summary {
+    font-size: 14px;
+  }
+  .lab .labVariants thead {
+    display: none;
+  }
+  .lab .labVariants tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  .lab .labVariants tbody td {
+    text-align: left;
+  }
+  .lab .labVariants tbody td::before {
+    content: attr(data-title);
+    display: block;
+    font-size: 12px;
+    color: var(--sub);
+    margin-bottom: 4px;
+  }
+  .lab .labDigests {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .labDigests dt {
+    margin-top: 8px;
+  }
+}
+@media print {
+  :root[data-app="console"]:has(.lab) {
+    color-scheme: light;
+    --ink: #101214;
+    --sub: #303840;
+    --muted: #4b5057;
+    --accent: #164d86;
+    --line: #c8cbd0;
+    --warn: #8b3600;
+    --card: white;
+    --bg: white;
+    background: white;
+    color: var(--ink);
+  }
+  body:has(.lab) :is(.rail, .top, .attention, .toast, .navShade, .running, .labNoPrint, .labModes),
+  body:has(.lab) .workspace > :not(.heading, .lab) {
+    display: none;
+  }
+  body:has(.lab) .dashboard,
+  body:has(.lab) .workspace {
+    display: block;
+    padding: 0;
+  }
+  .lab {
+    display: block;
+  }
+  .lab .labPrintOnly {
+    display: block;
+  }
+  body:has(.lab) .heading h1 {
+    font-size: 20px;
+  }
+  body:has(.lab) .lab .panel,
+  .lab .labReportHead {
+    border: none;
+    padding: 0;
+    margin-top: 12px;
+    break-inside: avoid;
+  }
+  body:has(.lab) .lab .labDetails {
+    break-inside: auto;
+  }
+  .lab details[open] {
+    break-inside: avoid;
+  }
+  .lab .labDelayNote:has(+ details[open]) {
+    display: none;
+  }
+  .lab .labVerdict a {
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .lab .labReportHead p {
+    overflow-wrap: anywhere;
+  }
+  .lab table :is(th, td),
+  .lab table :is(thead, tbody) th,
+  .lab table .labRatio strong {
+    font-size: 12px;
+    line-height: 16px;
+    padding-block: 4px;
+  }
+  .lab .labDifference {
+    margin: 8px 0;
+  }
+  .lab .labDifference strong {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .lab details:not([open]) {
+    display: none;
+  }
+  .lab .labDetails details > div,
+  .lab .labDetails summary {
+    padding-inline: 0;
+  }
+  .lab .labFoot {
+    margin-top: 16px;
+  }
+}

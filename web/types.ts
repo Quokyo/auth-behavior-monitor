@@ -45,6 +45,20 @@ export type Observation = {
     support: number
     baseline: boolean | null
     engine: string
+    comparison?:
+      | { run: number; status: "unavailable" }
+      | {
+          run: number
+          status: "ok"
+          engine: string
+          score: number
+          raw: number
+          threshold: number
+          alert: boolean
+          reasons: string[]
+          digest: string
+          cluster: number
+        }
     region_missing: boolean
   }
   context: {

@@ -48,3 +48,4 @@ jobs:
         run: |
           python -m playwright install --with-deps chromium
           python scripts/webcheck.py
+          python scripts/lab_browser.py

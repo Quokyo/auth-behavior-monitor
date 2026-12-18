@@ -71,6 +71,9 @@ const reviewNames: Record<string, string> = {
 }
 const verbs: Record<string, string> = {
   setup: "Первый запуск",
+  experiment: "Повторён эксперимент",
+  observe_model: "Включено наблюдение модели",
+  disable_model: "Отключено наблюдение модели",
   login: "Вход",
   logout: "Выход",
   publish: "Изменение правил",

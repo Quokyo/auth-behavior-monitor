@@ -1,3 +1,4 @@
+import Lab from "./Lab"
 import { Graph, Trace, type Summary } from "./Watch"
 import {
   Admin,
@@ -19,6 +20,7 @@ import {
   BriefcaseBusiness,
   ChevronRight,
   FileClock,
+  FlaskConical,
   LayoutDashboard,
   Menu,
   Radar,
@@ -37,6 +39,7 @@ const pages = {
   sessions: "Сеансы",
   profiles: "Профили",
   policy: "Правила",
+  lab: "Эксперименты",
   audit: "Аудит",
   admin: "Настройки",
 }
@@ -48,6 +51,7 @@ const nav = {
   sessions: Monitor,
   profiles: Users,
   policy: SlidersHorizontal,
+  lab: FlaskConical,
   audit: ClipboardList,
   admin: Settings2,
 }
@@ -67,7 +71,8 @@ export function EventModal({
   children?: ReactNode
 }) {
   const r = e.evaluation,
-    c = e.context
+    c = e.context,
+    comparison = r.comparison
   return (
     <Modal title={operations[e.op] + " · " + names[e.site]} close={close} wide>
       <Trace event={e} />
@@ -91,6 +96,41 @@ export function EventModal({
         <dt>Действие сайта</dt>
         <dd>{e.actual ? actions[e.actual] : "Ответ не получен"}</dd>
       </dl>
+      {comparison && (
+        <details className="identifiers" data-testid="model-comparison">
+          <summary>
+            Модель № {comparison.run} ·{" "}
+            {comparison.status !== "ok" ? "нет оценки" : comparison.alert ? "сработала" : "без тревоги"}
+          </summary>
+          {comparison.status === "ok" ? (
+            <dl className="kv">
+              <dt>Исходный балл модели</dt>
+              <dd>
+                {comparison.raw} из 100 · порог {comparison.threshold}
+              </dd>
+              <dt>На шкале правил</dt>
+              <dd>{comparison.score} из 100</dd>
+              <dt>Группа DBSCAN</dt>
+              <dd>
+                {comparison.cluster === -2
+                  ? "Мало истории"
+                  : comparison.cluster === -1
+                    ? "Вне групп"
+                    : "№ " + comparison.cluster}
+              </dd>
+              <dt>Наблюдаемые отклонения</dt>
+              <dd>{comparison.reasons.join(". ") || "Нет"}</dd>
+              <dt>Модель и начало SHA-256</dt>
+              <dd className="mono">
+                {comparison.engine} · {comparison.digest}
+              </dd>
+            </dl>
+          ) : (
+            <p>Проверить модель не удалось.</p>
+          )}
+          <p>Наблюдение не меняет решение о доступе. Балл не равен вероятности компрометации.</p>
+        </details>
+      )}
       <details className="identifiers">
         <summary>Дата и идентификаторы</summary>
         <dl className="kv">
@@ -273,6 +313,7 @@ export default function Dashboard() {
         <div className="navLabel">Кабинет дежурного</div>
         <nav>
           {(Object.keys(pages) as Page[]).map((k) => {
+            if (k === "lab" && !user.owner) return null
             const Icon = nav[k]
             return (
               <button key={k} onClick={() => navigate(k)} className={page === k ? "chosen" : ""}>
@@ -340,6 +381,7 @@ export default function Dashboard() {
           <Warning text={error || infoError} />
           {info && page === "policy" && <Policies items={info.sites} />}
           {info && page === "admin" && <Admin info={info} />}
+          {user.owner && page === "lab" && <Lab />}
           {info && page === "audit" && <Audit logs={info.audit} />}
           {page === "profiles" && <Profiles events={events} profile={profile} />}
           {page === "sessions" && <Sessions items={subset} profile={profile} />}
