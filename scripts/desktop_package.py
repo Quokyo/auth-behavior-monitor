@@ -168,11 +168,11 @@ def macos(folder, commit):
     if "Signature=adhoc" in signature:
         run("codesign", "--force", "--sign", "-", "--timestamp=none", "--options", "runtime", app)
     run("codesign", "--verify", "--strict", "--deep", app)
-    stage, mount = folder / "stage", folder / "volume"
-    stage.mkdir()
+    staging, mount = folder / "stage", folder / "volume"
+    staging.mkdir()
     mount.mkdir()
-    run("ditto", app, stage / app.name)
-    (stage / "Applications").symlink_to("/Applications", target_is_directory=True)
+    run("ditto", app, staging / app.name)
+    (staging / "Applications").symlink_to("/Applications", target_is_directory=True)
     image = folder / f"abm-{VERSION}-macos-arm64.dmg"
     # Newer macOS provides diskutil image. The macOS 15 CI runner also supports hdiutil.
     modern = subprocess.run(["diskutil", "image", "create", "from", "--help"], capture_output=True)
@@ -186,12 +186,22 @@ def macos(folder, commit):
             "UDZO",
             "--volumeName",
             PRODUCT,
-            stage,
+            staging,
             image,
         )
         attach = ["diskutil", "image", "attach", "--readOnly", "--nobrowse", "--mountPoint"]
     else:
-        run("hdiutil", "create", "-volname", PRODUCT, "-srcfolder", stage, "-format", "UDZO", image)
+        run(
+            "hdiutil",
+            "create",
+            "-volname",
+            PRODUCT,
+            "-srcfolder",
+            staging,
+            "-format",
+            "UDZO",
+            image,
+        )
         attach = ["hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint"]
     with stage("DMG verification") as output:
         run("hdiutil", "verify", "-quiet", image, **output)
