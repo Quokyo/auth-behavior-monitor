@@ -2,40 +2,8 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 
-from . import gate, identity, sites, wire
+from . import control, gate, identity, sites, wire
 from .identity import Problem, ensure
-from .models import Event
-
-
-def sites_for(user):
-    ensure(settings.ROLE == "console" and user.is_staff, "Доступ закрыт", 403)
-    from .rules import SITES
-
-    if user.is_superuser:
-        return SITES
-    return tuple(s for s in SITES if s in user.identity.extra.get("sites", []))
-
-
-def brief(e):
-    return {
-        "site": e.site,
-        "eid": str(e.eid),
-        "subject": str(e.subject),
-        "sid": str(e.sid),
-        "op": e.op,
-        "at": e.at,
-        "decision": e.decision,
-        "actual": e.actual,
-        "outcome": e.outcome,
-        "version": e.rule,
-        "fallback": e.fallback,
-        "review": e.reviewed,
-        "evaluation": e.evaluation,
-        "context": {
-            k: e.observation[k]
-            for k in ("os", "browser", "device", "region", "simulated", "group", "failures")
-        },
-    }
 
 
 def commands(request, action, data):
@@ -55,6 +23,8 @@ def commands(request, action, data):
         return gate.logout(request)
     if action == "activate":
         return identity.add_factor(request, data)
+    if action in ("operator", "policy", "pause", "stop", "review"):
+        return control.command(request, action, data)
     return sites.command(request, action, data)
 
 
@@ -74,9 +44,10 @@ def api(request, action):
             return JsonResponse(sites.base(request))
         if action == "events" and request.method == "GET":
             ensure(request.access, "Войдите в систему", 401)
-            allowed = sites_for(request.user)
-            events = Event.objects.filter(site__in=allowed).order_by("-at")[:100]
-            return JsonResponse({"events": [brief(e) for e in events]})
+            return JsonResponse(control.stream(request))
+        if action == "control" and request.method == "GET":
+            ensure(request.access, "Войдите в систему", 401)
+            return JsonResponse(control.state(request))
         ensure(request.method == "POST", "Метод недоступен", 405)
         data = wire.decode(request.body)
         result = commands(request, action, data)

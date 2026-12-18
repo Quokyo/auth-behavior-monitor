@@ -1,5 +1,6 @@
 """The console makes recommendations. A later receipt states what the site actually did."""
 
+import time
 from datetime import timedelta
 
 from django.conf import settings
@@ -23,7 +24,23 @@ def current(site):
     )[0]
 
 
+def is_paused(site):
+    pause = Setting.objects.filter(pk="pause:" + site).first() if not settings.PUBLIC else None
+    return bool(pause and pause.data > time.time())
+
+
 def sync(site, data):
+    online = data.pop("sessions", [])
+    count = data.pop("count", 0)
+    require(type(online) is list and len(online) <= 150)
+    wire.number(count, len(online), 10**7)
+    for row in online:
+        exact(row, "sid", "subject", "os", "browser", "started", "last", "expires")
+        as_id(row["sid"])
+        as_id(row["subject"])
+        require(row["os"] in wire.OS and row["browser"] in wire.BROWSER)
+        for k in ("started", "last", "expires"):
+            wire.number(row[k], 1, 2**40)
     exact(data, "version", "closed", "queue", "lost")
     wire.number(data["version"], 0, 2**31 - 1)
     wire.number(data["queue"], 0, 100000)
@@ -37,6 +54,8 @@ def sync(site, data):
         "version": max(state.data.get("version", 0), data["version"]),
         "queue": data["queue"],
         "lost": data["lost"],
+        "sessions": online,
+        "count": count,
     }
     state.save()
     pending = Termination.objects.filter(site=site, confirmed=None)
@@ -62,6 +81,11 @@ def classify(site, e, at):
     )
     prior = [{**h, "hour": wire.parse_hour(h["at"])} for h in history]
     result = rules.evaluate({**e, "hour": at.hour}, prior)
+    flags = Event.objects.filter(site=site, subject=e["subject"], at__lt=at)
+    previous = flags.filter(reviewed="confirmed").order_by("-at").first()
+    if previous and not flags.filter(at__gt=previous.at, outcome="verified", trusted=True).exists():
+        result["score"] = max(60, result["score"])
+        result["reasons"].append("После инцидента ещё не было подтверждения личности")
     result["support"] = len(history)
     result["engine"] = "rules"
     result["region_missing"] = not e["region"]
@@ -212,6 +236,8 @@ def service(request, kind):
     if not auth:
         return JsonResponse({"error": "signature"}, status=403)
     key, site, when, sig = auth
+    if is_paused(site):
+        return JsonResponse({"error": "local simulation"}, status=503)
     try:
         with transaction.atomic():
             result = {

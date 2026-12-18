@@ -94,12 +94,31 @@ def put(name, data):
 
 
 def refresh():
+    active = (
+        Access.objects.filter(revoked=None, expires__gt=timezone.now())
+        .select_related("user__identity")
+        .order_by("-last_seen")
+    )
+    users = [
+        {
+            "sid": str(a.sid),
+            "subject": str(a.user.identity.subject),
+            "os": a.context["os"],
+            "browser": a.context["browser"],
+            "started": int(a.started.timestamp()),
+            "last": int(a.last_seen.timestamp()),
+            "expires": int(a.expires.timestamp()),
+        }
+        for a in active[:150]
+    ]
     old = cached(False)
     reply = call(
         "sync",
         {
             "version": old["version"] if old else 0,
             "closed": read("closed", []),
+            "sessions": users,
+            "count": max(len(users), active.count()),
             "queue": Delivery.objects.count(),
             "lost": read("lost", 0),
         },
@@ -240,13 +259,23 @@ def enqueue(kind, data, subject):
             lost.data += 1
             lost.save()
             return
-        Delivery.objects.create(subject=subject, data={"kind": kind, "body": data})
+        return Delivery.objects.create(subject=subject, data={"kind": kind, "body": data})
+
+
+def prompt_receipt(item):
+    try:
+        if call("report", item.data["body"], timeout=0.8) == {"received": True}:
+            Delivery.objects.filter(pk=item.pk).delete()
+    except Unavailable:
+        pass
 
 
 def finish(ticket, outcome):
     event = ticket["event"]
     with transaction.atomic():
-        enqueue("report", {**ticket, "outcome": outcome}, event["subject"])
+        item = enqueue("report", {**ticket, "outcome": outcome}, event["subject"])
+        if item and not ticket["fallback"]:
+            transaction.on_commit(lambda: prompt_receipt(item), robust=True)
         Trail.objects.create(
             actor=event["subject"],
             verb=event["op"],
