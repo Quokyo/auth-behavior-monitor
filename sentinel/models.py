@@ -17,7 +17,7 @@ class Profile(models.Model):
     group = models.CharField(max_length=1, blank=True)
     participant = models.CharField(max_length=64, blank=True)
     confirmed_at = models.DateTimeField(null=True)
-    otp = models.CharField(max_length=128, blank=True)
+    otp = models.TextField(blank=True)
     last_step = models.BigIntegerField(default=-1)
     extra = models.JSONField(default=dict)
 

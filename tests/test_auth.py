@@ -134,3 +134,13 @@ def test_rate_and_permissions():
     for _ in range(12):
         post(browser(), "login", dict(d, password="wrong"), 401)
     post(browser(), "login", d, 429)
+
+
+def test_full_encrypted_factor_fits_profile_on_strict_databases():
+    secret = pyotp.random_base32()
+    encrypted = identity.seal(secret)
+    assert len(encrypted) > 128
+    p = identity.create("operator", credentials()["password"], otp=encrypted).identity
+    p._meta.get_field("otp").clean(p.otp, p)
+    p.refresh_from_db()
+    assert identity.unseal(p.otp) == secret
