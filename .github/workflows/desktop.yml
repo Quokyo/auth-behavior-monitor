@@ -1,0 +1,72 @@
+name: Проверка настольных сборок
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            name: macOS Apple Silicon
+            artifact: macos-arm64
+          - os: windows-2025
+            name: Windows x64
+            artifact: windows-x64
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Подготовка компилятора
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy --no-self-update
+      - name: Проверка состава репозитория
+        run: python scripts/public_check.py
+      - run: python -m pip install -r dev.txt
+      - run: python -m pip check
+      - run: npm ci
+      - run: npm run build
+      - name: Упаковка трёх служб и проверка состава
+        run: python scripts/desktop_engine.py
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --release --locked --features custom-protocol,desktop-check --all-targets -- -D warnings
+      - name: Правила смены среды и проверка подлинности процесса
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked --features custom-protocol
+      # On a clean runner the NSIS installer supplies WebView2 for the native check.
+      - name: Пробная установка NSIS и проверка встроенного модуля
+        if: runner.os == 'Windows'
+        run: python scripts/desktop_package.py --test-install
+      - name: Запуск окон, изоляция и завершение служб
+        run: python scripts/desktop_probe.py
+      - name: Проверка образа диска и встроенного модуля
+        if: runner.os == 'macOS'
+        run: python scripts/desktop_package.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: abm-${{ matrix.artifact }}-${{ github.sha }}
+          path: |
+            build/desktop/packages/*.dmg
+            build/desktop/packages/*.exe
+            build/desktop/packages/*.sha256
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
