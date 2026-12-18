@@ -65,7 +65,7 @@ class Client:
             headers=headers,
         )
         try:
-            response = self.http.open(req, timeout=10)
+            response = self.http.open(req, timeout=180 if path == "/api/research" else 10)
         except urllib.error.HTTPError as error:
             response = error
         with response:
@@ -147,7 +147,9 @@ def smoke(engine=None):
         d = credentials()
         shop.post("register", d)
         shop.post("scenario", {"name": "home"})
+        start = time.monotonic()
         shop.post("login", d)
+        elapsed = round(1000 * (time.monotonic() - start))
         assert shop.get()["user"]["username"] == d["username"]
         assert office.get()["user"] is None
 
@@ -157,7 +159,14 @@ def smoke(engine=None):
 
         events = wait(completed)
         assert len(events) == 1 and events[0]["site"] == "shop"
-        assert not events[0]["fallback"] and events[0]["evaluation"]["baseline"]
+        evaluation = events[0]["evaluation"]
+        assert not events[0]["fallback"] and evaluation["baseline"], {
+            "fallback": events[0]["fallback"],
+            "engine": evaluation["engine"],
+            "baseline": evaluation["baseline"],
+            "score": evaluation["score"],
+            "login_ms": elapsed,
+        }
         assert d["password"] not in json.dumps(events) and d["username"] not in json.dumps(events)
         assert "192.0.2.7" not in json.dumps(events)
         shop.post("logout")

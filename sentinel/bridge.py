@@ -27,7 +27,14 @@ class Unavailable(Exception):
     pass
 
 
-def call(kind, data, timeout=1.5):
+def deadline(kind):
+    # A local evaluation competes with the two sites on the same laptop.
+    return 3.0 if kind == "assess" and not settings.PUBLIC else 1.5
+
+
+def call(kind, data, timeout=None):
+    if timeout is None:
+        timeout = deadline(kind)
     url = urlsplit(settings.ORIGINS["console"])
     site = settings.ROLE
     key = settings.SITE_KEYS[site]

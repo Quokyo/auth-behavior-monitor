@@ -41,7 +41,7 @@ def run(engine=None):
         shop.post("register", d)
         otp = pyotp.TOTP(office.post("enroll", d)["secret"])
         # Enroll against the preceding 30-second step to test single-use confirmation without sleeping.
-        while time.time() % 30 > 28:
+        while time.time() % 30 > 22:
             time.sleep(0.2)
         office.post("register", {**d, "otp": otp.at(int(time.time()) - 30)})
         for c in (shop, office):

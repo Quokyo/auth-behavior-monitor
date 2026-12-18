@@ -107,3 +107,11 @@ def test_overflow_is_visible_and_withdrawal_is_priority(monkeypatch):
     s = t["event"]["subject"]
     bridge.enqueue("forget", {"subject": s}, s)
     assert Delivery.objects.get().data["kind"] == "forget"
+
+
+@pytest.mark.parametrize(("public", "assess"), [(True, 1.5), (False, 3.0)])
+def test_budget_for_local_evaluation_only(settings, public, assess):
+    settings.PUBLIC = public
+    assert bridge.deadline("assess") == assess
+    for kind in ("report", "forget", "label", "sync"):
+        assert bridge.deadline(kind) == 1.5
