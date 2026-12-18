@@ -4,7 +4,8 @@ import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync
 import { createServer } from "node:net"
 import { delimiter, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { hash, matches, packageHash, webHash } from "./studio_hash.mjs"
+import { checkPaths } from "./check_paths.mjs"
+import { builtFiles, hash, matches, packageHash, uiInstalled, webHash } from "./studio_hash.mjs"
 
 const windows = process.platform === "win32"
 const workspace = "${workspaceFolder}"
@@ -95,15 +96,7 @@ export function python(root) {
 }
 
 function built() {
-  const html = read("dist/index.html")
-  const links = [...html.matchAll(/(?:src|href)="\/assets\/([\w.-]+)"/g)].map((m) => m[1])
-  return (
-    html.includes('data-app="service"') &&
-    links.some((f) => f.endsWith(".js")) &&
-    links.some((f) => f.endsWith(".css")) &&
-    links.every((f) => present(join("dist", f))) &&
-    matches(".local/studio/web.sha256", webHash())
-  )
+  return builtFiles() && matches(".local/studio/web.sha256", webHash())
 }
 
 const same = (x, y) => JSON.stringify(x) === JSON.stringify(y)
@@ -133,7 +126,10 @@ export function validProfile(id, profiles, tasks) {
     p.console === (id === "03" ? "integratedTerminal" : "internalConsole") &&
     same(p.args ?? [], { "04": ["--seed", "224", "--brief"], "05": ["--pilot-demo"] }[id] ?? []) &&
     before?.command === "node" &&
-    same(before.args, ["scripts/studio.mjs", "prepare"]) &&
+    same(before.args, [
+      "scripts/studio.mjs",
+      ["02", "04"].includes(id) ? "prepare-python" : "prepare",
+    ]) &&
     (id !== "05" ||
       (after?.command === posixPython &&
         after.windows?.command === windowsPython &&
@@ -159,6 +155,7 @@ export function portState(port) {
 
 async function main() {
   const blocked = new Set()
+  const sites = ["01", "03", "05"]
   function check(ok, text, ids = all) {
     if (!ok) ids.forEach((id) => blocked.add(id))
     console.log(ok ? "[OK]" : "[!]", text)
@@ -168,9 +165,19 @@ async function main() {
   const node = process.versions.node
   const manager = npm()
   check(node.startsWith("24."), `Node.js ${node}${node.startsWith("24.") ? "" : ". Нужна версия 24."}`)
-  check(manager, manager ? "npm " + manager : "Команда npm не найдена.")
-  const py = python(process.cwd())
-  const fresh = attempt(() => matches(".venv/.abm-deps", hash(["dev.txt"])))
+  check(manager, manager ? "npm " + manager : "Команда npm не найдена.", sites)
+  const pythonPath = attempt(() => {
+    checkPaths("prepare-python")
+    return true
+  })
+  const paths = attempt(() => {
+    checkPaths("prepare")
+    return true
+  })
+  if (!paths)
+    check(false, "Проверьте папки проекта и метки. Нужны обычные каталоги и файлы без ссылок.", sites)
+  const py = pythonPath ? python(process.cwd()) : { error: "Проверьте путь .venv и метку пакетов." }
+  const fresh = pythonPath && attempt(() => matches(".venv/.abm-deps", hash(["dev.txt"])))
   check(
     !py.error && fresh,
     py.error ??
@@ -178,7 +185,7 @@ async function main() {
   )
   if (!py.error) {
     const failed = py.failed
-    const affected = ["01", "03", "05"]
+    const affected = [...sites]
     if (failed.some((key) => ["numpy", "scipy", "scikit-learn"].includes(key))) affected.push("04")
     check(
       !failed.length,
@@ -188,36 +195,36 @@ async function main() {
       affected,
     )
   }
-  const deps = attempt(
-    () =>
-      matches("node_modules/.abm-deps", packageHash()) &&
-      ["vite", "typescript", "react", "react-dom"].every((key) =>
-        present("node_modules/" + key + "/package.json"),
-      ),
-  )
+  const deps = paths && attempt(() => matches("node_modules/.abm-deps", packageHash()) && uiInstalled())
   check(
     deps,
     deps ? "node_modules соответствует файлам проекта." : "Нужно подготовить зависимости интерфейса.",
+    sites,
   )
-  const web = attempt(built)
+  const web = paths && attempt(built)
   check(
     web,
     web
       ? "Интерфейс в dist собран, файлы страницы на месте."
       : "Сборка интерфейса устарела или неполна.",
+    sites,
   )
   if (py.error && existsSync(".venv"))
     console.log("Восстановите Python 3.14 в .venv по инструкции docs/vscode.md.")
   else if (py.error || !fresh || !deps || py.failed?.length)
     console.log("До показа при доступе к сети выполните npm run setup.")
-  else if (!web) console.log("Выполните npm run build, затем node scripts/studio.mjs prepare.")
+  else if (!web) console.log("Выполните node scripts/studio.mjs prepare для пересборки.")
 
   const tasks = json(".vscode/tasks.json")?.tasks
   const profiles = json(".vscode/launch.json")?.configurations
   const prepared =
     Array.isArray(tasks) &&
-    tasks.some((t) => t?.command === "node" && same(t.args, ["scripts/studio.mjs", "prepare"])) &&
-    present("scripts/studio.mjs")
+    ["prepare", "prepare-python"].every((mode) =>
+      tasks.some((t) => t?.command === "node" && same(t.args, ["scripts/studio.mjs", mode])),
+    ) &&
+    present("scripts/studio.mjs") &&
+    present("scripts/studio_hash.mjs") &&
+    present("scripts/check_paths.mjs")
   check(
     prepared,
     ".vscode/tasks.json · " + (prepared ? "задача подготовки найдена" : "проверьте задачу подготовки"),

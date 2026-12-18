@@ -17,6 +17,21 @@
       }
     },
     {
+      "label": "Контур · Проверить Python",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/studio.mjs", "prepare-python"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
       "label": "Контур · Первичная установка",
       "type": "process",
       "command": "node",

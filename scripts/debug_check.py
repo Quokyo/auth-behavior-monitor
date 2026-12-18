@@ -40,7 +40,7 @@ def require(ok, message):
         raise CheckError(message)
 
 
-def workspace(directory):
+def workspace(directory, *, install=False):
     # Explicit project inputs only. Never copy a .local tree, database, or user settings.
     files = [
         ".vscode/launch.json",
@@ -77,11 +77,12 @@ def workspace(directory):
         dest = directory / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, dest)
-    # Copy instead of linking so a preLaunchTask can never reinstall into the original.
-    for name in (".venv", "node_modules"):
-        if not (ROOT / name / ".abm-deps").is_file():
-            # A fresh CI checkout uses the same first-launch setup as VS Code.
-            continue
+    # The normal F5 path must work without package downloads.
+    for name in () if install else (".venv", "node_modules"):
+        require(
+            (ROOT / name / ".abm-deps").is_file(),
+            "Use npm run setup before the offline check",
+        )
         shutil.copytree(
             ROOT / name,
             directory / name,
@@ -101,6 +102,25 @@ def workspace(directory):
         PYTHONUTF8="1",
         PYTHONNOUSERSITE="1",
         PYTHONDONTWRITEBYTECODE="1",
+    )
+    if install:
+        subprocess.run(
+            ["node", "scripts/studio.mjs", "install"],
+            cwd=directory,
+            env=env,
+            timeout=420,
+            check=True,
+        )
+    env.update(
+        PIP_NO_INDEX="1",
+        npm_config_offline="true",
+        npm_config_update_notifier="false",
+        # Exercise isolation from unrelated server and pilot settings.
+        ABM_PILOT_OPEN="1",
+        ABM_PILOT_END="0",
+        ABM_PORT="99999",
+        ABM_HOME=str(home / "unused"),
+        ABM_PUBLIC="1",
     )
     return env
 
@@ -174,13 +194,15 @@ def prepare(directory, profile, env):
             },
             "Unexpected debugger options",
         )
+    python_only = profile in {"02", "04"}
+    mode = "prepare-python" if python_only else "prepare"
     (task,) = [
         item for item in config("tasks.json", "tasks") if item["label"] == launch["preLaunchTask"]
     ]
     require(
         task["type"] == "process"
         and task["command"] == "node"
-        and task["args"] == ["scripts/studio.mjs", "prepare"]
+        and task["args"] == ["scripts/studio.mjs", mode]
         and task["options"]["cwd"] == str(directory),
         "Unexpected preLaunchTask",
     )
@@ -193,7 +215,8 @@ def prepare(directory, profile, env):
         stderr=subprocess.DEVNULL,
     )
     require(
-        result.returncode == 0 and (directory / "dist/index.html").is_file(), "preLaunchTask failed"
+        result.returncode == 0 and (python_only or (directory / "dist/index.html").is_file()),
+        "preLaunchTask failed",
     )
     return launch
 
@@ -702,6 +725,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adapter", type=Path, help="Path to debugpy/adapter from Python Debugger")
     parser.add_argument("--scratch", type=Path, help="Parent for a temporary test workspace")
+    parser.add_argument(
+        "--install",
+        action="store_true",
+        help="Install dependencies in the disposable workspace before testing (CI)",
+    )
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--extra", action="store_true", help="Run only profiles 03 and 04")
     selection.add_argument(
@@ -715,7 +743,7 @@ def main():
         require(find_spec("debugpy") is not None, "Install debugpy or specify --adapter")
     with tempfile.TemporaryDirectory(prefix="abm-dap-", dir=args.scratch) as name:
         directory = Path(name).resolve()
-        env = workspace(directory)
+        env = workspace(directory, install=args.install)
         runs = set()
         checks = (("02", lesson), ("01", studio), ("01", studio), ("05", studio))
         if args.extra or args.all:
@@ -730,6 +758,7 @@ def main():
                     runs.add(marker)
             finally:
                 dap.close()
+        require(not (directory / "home/unused").exists(), "Inherited storage used")
         if args.extra:
             return
         require(len(runs) == 3, "F5 did not start a fresh service group")

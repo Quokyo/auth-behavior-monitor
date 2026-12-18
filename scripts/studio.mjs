@@ -5,7 +5,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkPaths } from "./check_paths.mjs"
-import { hash, matches, packageHash, webHash } from "./studio_hash.mjs"
+import { builtFiles, hash, matches, packageHash, uiInstalled, webHash } from "./studio_hash.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const windows = process.platform === "win32"
@@ -18,6 +18,15 @@ for (const name in env) if (name.startsWith("ABM_")) delete env[name]
 delete env.PYTHONPATH
 delete env.PYTHONHOME
 delete env.VIRTUAL_ENV
+const installing = action === "install"
+if (!installing) {
+  env.PIP_NO_INDEX = "1"
+  env.npm_config_offline = "true"
+  env.npm_config_update_notifier = "false"
+}
+function needsSetup(reason) {
+  throw Error(reason + " До показа выполните npm run setup с доступом к сети.")
+}
 function run(exe, args) {
   const child = spawnSync(exe, args, { stdio: "inherit", env })
   if (child.error) throw child.error
@@ -44,6 +53,7 @@ function preparePython() {
   if (!existsSync(python)) {
     if (existsSync(".venv"))
       throw Error("Папка .venv уже есть, но интерпретатор не найден. Проверьте окружение.")
+    if (!installing) needsSetup("Отсутствует .venv.")
     const candidates = windows
       ? [["py", "-3.14"], ["python3.14"], ["python"]]
       : [["python3.14"], [join(homedir(), ".local", "bin", "python3.14")], ["python3"], ["python"]]
@@ -58,27 +68,26 @@ function preparePython() {
     throw Error("В .venv нужен именно Python 3.14. Проверьте версию в выбранном окружении.")
   const stamp = join(root, ".venv", ".abm-deps")
   const digest = hash(["dev.txt"])
-  if (action === "install" || !matches(stamp, digest)) {
+  if (!installing && !matches(stamp, digest)) needsSetup("Изменились зависимости Python.")
+  if (installing) {
     run(python, ["-m", "pip", "install", "--disable-pip-version-check", "-r", "dev.txt"])
     run(python, ["-m", "pip", "check"])
     writeFileSync(stamp, digest)
   }
 }
 function build() {
-  mkdirSync(cache, { recursive: true, mode: 0o700 })
   const modules = join(root, "node_modules", ".abm-deps")
   const packages = packageHash()
-  if (
-    action === "install" ||
-    !matches(modules, packages) ||
-    !existsSync("node_modules/vite/package.json")
-  ) {
+  if (!installing && (!matches(modules, packages) || !uiInstalled()))
+    needsSetup("Изменились или отсутствуют зависимости интерфейса.")
+  if (installing) {
     npm("ci", "--no-audit", "--no-fund")
     writeFileSync(modules, packages)
   }
+  mkdirSync(cache, { recursive: true, mode: 0o700 })
   const stamp = join(cache, "web.sha256")
   const digest = webHash()
-  if (action === "install" || !matches(stamp, digest) || !existsSync("dist/index.html")) {
+  if (installing || !matches(stamp, digest) || !builtFiles()) {
     npm("run", "build")
     writeFileSync(stamp, digest)
   }
@@ -86,11 +95,16 @@ function build() {
 try {
   if (Number(process.versions.node.split(".")[0]) !== 24)
     throw Error("Для проекта выбрана версия Node.js 24.")
-  if (!["install", "prepare", "start", "test", "lesson", "pilot", "guide"].includes(action))
+  if (
+    !["install", "prepare", "prepare-python", "start", "test", "lesson", "pilot", "guide"].includes(
+      action,
+    )
+  )
     throw Error("Неизвестный режим")
   checkPaths(action)
   preparePython()
-  if (action === "lesson") run(python, ["-m", "scripts.lesson"])
+  if (action === "prepare-python") console.log("Среда Python готова.")
+  else if (action === "lesson") run(python, ["-m", "scripts.lesson"])
   else if (action === "guide") run(python, ["-S", "-m", "scripts.guide"])
   else {
     build()

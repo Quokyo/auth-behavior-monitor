@@ -8,6 +8,7 @@ on:
       - ".dockerignore"
       - "deploy/**"
       - "scripts/deploy*.py"
+      - "scripts/check_paths.mjs"
       - "tests/test_deploy*.py"
       - "run.py"
       - "manage.py"

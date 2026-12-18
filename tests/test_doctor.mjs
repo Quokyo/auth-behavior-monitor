@@ -66,7 +66,7 @@ test("The five real launch profiles link to prepare and rehearsal cleanup in thi
 test("Incomplete checkout yields safe diagnostics without creating files", (t) => {
   const dir = scratch(t)
   mkdirSync(join(dir, "scripts"))
-  for (const name of ["doctor.mjs", "studio_hash.mjs"])
+  for (const name of ["doctor.mjs", "studio_hash.mjs", "check_paths.mjs"])
     copyFileSync(source("scripts/" + name), join(dir, "scripts", name))
   const before = readdirSync(dir, { recursive: true })
   const result = spawnSync(process.execPath, ["scripts/doctor.mjs"], {

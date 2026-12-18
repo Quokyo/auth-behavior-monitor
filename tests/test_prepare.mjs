@@ -86,3 +86,43 @@ test("Installation refuses linked cache stamps", (t) => {
   assert.match(result.stderr, /web\.sha256/)
   assert.equal(readFileSync(join(other, "proof"), "utf8"), "original")
 })
+test("F5 on a fresh checkout never provisions a Python or downloads packages", (t) => {
+  const { dir, run } = copy(t)
+  for (const action of ["prepare", "prepare-python", "lesson", "guide", "start", "pilot", "test"]) {
+    const result = run(["scripts/studio.mjs", action])
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /npm run setup/)
+    for (const folder of [".venv", "node_modules", ".local", "dist"])
+      assert.ok(!existsSync(join(dir, folder)))
+  }
+})
+
+test("Python-only tasks need no UI and a stale install cannot trigger an update", (t) => {
+  const { dir, run } = copy(t)
+  const exe = process.platform === "win32" ? "python" : "python3.14"
+  const venv = spawnSync(exe, ["-I", "-B", "-m", "venv", "--without-pip", ".venv"], {
+    cwd: dir,
+    timeout: 15000,
+  })
+  assert.equal(venv.status, 0)
+  const stamp = join(dir, ".venv", ".abm-deps")
+  writeFileSync(stamp, "stale")
+  const old = run(["scripts/studio.mjs", "prepare-python"])
+  assert.equal(old.status, 1)
+  assert.match(old.stderr, /npm run setup/)
+  assert.equal(readFileSync(stamp, "utf8"), "stale")
+  const signed = run([
+    "--input-type=module",
+    "-e",
+    "import {hash} from './scripts/studio_hash.mjs'; process.stdout.write(hash(['dev.txt']))",
+  ])
+  assert.equal(signed.status, 0)
+  writeFileSync(stamp, signed.stdout)
+  const only = run(["scripts/studio.mjs", "prepare-python"])
+  assert.equal(only.status, 0, only.stderr)
+  const ui = run(["scripts/studio.mjs", "prepare"])
+  assert.equal(ui.status, 1)
+  assert.match(ui.stderr, /npm run setup/)
+  assert.equal(existsSync(join(dir, "node_modules")), false)
+  assert.equal(existsSync(join(dir, "dist")), false)
+})

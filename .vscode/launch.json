@@ -48,7 +48,7 @@
         "OPENBLAS_NUM_THREADS": "1",
         "OMP_NUM_THREADS": "1"
       },
-      "preLaunchTask": "Контур · Собрать интерфейс",
+      "preLaunchTask": "Контур · Проверить Python",
       "justMyCode": true,
       "subProcess": false,
       "console": "internalConsole",
@@ -96,7 +96,7 @@
         "OPENBLAS_NUM_THREADS": "1",
         "OMP_NUM_THREADS": "1"
       },
-      "preLaunchTask": "Контур · Собрать интерфейс",
+      "preLaunchTask": "Контур · Проверить Python",
       "justMyCode": true,
       "subProcess": false,
       "console": "internalConsole",
