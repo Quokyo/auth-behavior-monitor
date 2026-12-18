@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import json
 import secrets
 import tempfile
 import time
@@ -10,6 +11,109 @@ from uuid import uuid4
 
 import pyotp
 from smoke import Client, Lab, credentials, wait
+
+
+def read_with_policy(shop, site, events, version, expected_rules, decision):
+    """Check one history read end-to-end. Only safe counters and enums reach CI output."""
+    start = time.monotonic()
+    evidence = {"target": version, "expected": decision}
+    stage = "synchronization"
+
+    def elapsed(since):
+        return round((time.monotonic() - since) * 1000)
+
+    def synchronized():
+        peer = site("shop")
+        # active is the site's last acknowledgement. Check what the site serves now too.
+        evidence.update(
+            published=peer["current"],
+            acknowledged=peer["active"],
+            local=shop.get()["policy"],
+            connected=peer["connected"],
+            paused=peer["paused"],
+            queued=peer["queue"],
+            lost=peer["lost"],
+        )
+        return peer if peer["current"] == peer["active"] == evidence["local"] == version else None
+
+    try:
+        peer = wait(synchronized)
+        evidence["sync_ms"] = elapsed(start)
+        current = next(p for p in peer["policies"] if p["version"] == version)
+        evidence["rules_match"] = current["rules"] == expected_rules
+        assert evidence["rules_match"] and peer["connected"] and not peer["paused"]
+
+        stage = "request"
+        previous = {row["eid"] for row in shop.get("account")["recent"]}
+        expected_status = 403 if decision == "deny" else 200
+        began = time.monotonic()
+        try:
+            # One request only. Never retry a protected operation to obtain the desired answer.
+            response = shop.post("resource", kind="history", status=expected_status)
+            evidence["http"] = expected_status
+        except AssertionError as error:
+            # Client.request also includes a body excerpt. Do not copy it into CI logs.
+            details = error.args[0] if error.args else ()
+            if not isinstance(details, tuple) or len(details) < 2:
+                raise
+            evidence["http"] = details[1]
+            response = {}
+        finally:
+            # Includes CSRF lookup and delivery of the receipt, not just /v1/assess.
+            evidence["post_ms"] = elapsed(began)
+        evidence["response"] = {
+            "decision": response.get("decision"),
+            "fallback": response.get("fallback"),
+            "challenge": response.get("challenge", False),
+            "has_orders": "orders" in response,
+        }
+
+        stage = "site receipt"
+        (local,) = [
+            row
+            for row in shop.get("account")["recent"]
+            if row["eid"] not in previous and row["op"] == "read"
+        ]
+        evidence["receipt"] = {key: local[key] for key in ("actual", "outcome", "fallback")}
+
+        def reported():
+            return next(
+                (
+                    event
+                    for event in events()
+                    if event["eid"] == local["eid"]
+                    and event["site"] == "shop"
+                    and event["op"] == "read"
+                    and event["actual"]
+                ),
+                None,
+            )
+
+        stage = "console receipt"
+        began = time.monotonic()
+        event = wait(reported)
+        evidence["receipt_ms"] = elapsed(began)
+        score = event["evaluation"]
+        evidence["console"] = {
+            **{key: event[key] for key in ("version", "decision", "actual", "outcome", "fallback")},
+            **{key: score[key] for key in ("engine", "score", "support")},
+        }
+
+        stage = "verdict"
+        assert evidence["http"] == expected_status and response["fallback"] is False
+        assert not response.get("challenge")
+        assert event["version"] == version and score["score"] == 100
+        assert local["fallback"] is event["fallback"] is False
+        assert local["actual"] == event["actual"] == event["decision"] == decision
+        assert local["outcome"] == event["outcome"] == ("denied" if decision == "deny" else "ok")
+        if decision == "deny":
+            assert "orders" not in response
+        else:
+            assert response["decision"] == decision and isinstance(response["orders"], list)
+    except (AssertionError, KeyError, ValueError, StopIteration, OSError) as exc:
+        evidence.update(stage=stage, elapsed_ms=elapsed(start), failure=type(exc).__name__)
+        raise AssertionError("shop.read " + json.dumps(evidence, sort_keys=True)) from None
+    print("PASS shop.read " + json.dumps(evidence, sort_keys=True), flush=True)
 
 
 def run(engine=None):
@@ -51,7 +155,8 @@ def run(engine=None):
         assert shop.get()["user"]["subject"] != office.get()["user"]["subject"]
         for c in (shop, office):
             c.post("scenario", {"name": "roaming"})
-        assert shop.post("resource", kind="history")["decision"] == "notice"
+        original = site("shop")["policies"][0]["rules"]
+        read_with_policy(shop, site, events, 1, original, "notice")
         office.post("resource", kind="open", ref="brief", status=403)
         alarm = wait(lambda: last("office", "read", "denied"))
         warning = wait(lambda: last("shop", "read", "ok"))
@@ -96,17 +201,14 @@ def run(engine=None):
             "PASS: protected resource before and after confirmation, acknowledged session termination",
             flush=True,
         )
-        now = site("shop")
-        changed = copy.deepcopy(now["policies"][0]["rules"])
+        changed = copy.deepcopy(original)
         changed["mode"] = "active"
         changed["matrix"]["read"][3] = "deny"
         admin.post("policy", site="shop", base=1, rules=changed, reason="Trial")
         admin.post("policy", site="shop", base=1, rules=changed, reason="Conflict", status=409)
-        wait(lambda: site("shop")["active"] == 2)
-        shop.post("resource", kind="history", status=403)
+        read_with_policy(shop, site, events, 2, changed, "deny")
         admin.post("policy", site="shop", base=2, restore=1, reason="Restore")
-        wait(lambda: site("shop")["active"] == 3)
-        assert shop.post("resource", kind="history")["decision"] == "notice"
+        read_with_policy(shop, site, events, 3, original, "notice")
         print("PASS: policy acceptance, optimistic conflict and restore", flush=True)
         for c in (shop, office):
             c.post("scenario", {"name": "home"})

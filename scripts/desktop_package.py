@@ -43,6 +43,16 @@ def check_engine(engine, commit):
     }
     for test in ("smoke.py", "resilience.py"):
         run(sys.executable, ROOT / "scripts" / test, "--engine", engine, env=clean, timeout=360)
+    run(
+        sys.executable,
+        ROOT / "scripts/research_check.py",
+        "--protocol",
+        "2",
+        "--engine",
+        engine,
+        env={**clean, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"},
+        timeout=420,
+    )
 
 
 def check_shell(executable):
