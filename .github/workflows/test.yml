@@ -56,5 +56,6 @@ jobs:
         run: |
           python -m playwright install --with-deps chromium
           python scripts/webcheck.py
+          python scripts/defense_check.py
           python scripts/lab_browser.py
           python scripts/pilot_browser.py
