@@ -407,11 +407,14 @@ class Adapter:
         request = self.send("attach" if self.connection else "launch", **configuration)
         self.wait("event", "initialized")
         if source:
+            lines = line if isinstance(line, tuple) else (line,)
             result = self.call(
-                "setBreakpoints", source={"path": str(source)}, breakpoints=[{"line": line}]
+                "setBreakpoints",
+                source={"path": str(source)},
+                breakpoints=[{"line": n} for n in lines],
             )
-            (bp,) = result["breakpoints"]
-            require(bp["verified"] and bp["line"] == line, "Breakpoint was not verified")
+            confirmed = tuple(bp["line"] for bp in result["breakpoints"] if bp["verified"])
+            require(confirmed == lines, "Breakpoint was not verified")
         self.call("configurationDone")
         self.wait("request_seq", request)
 
@@ -506,7 +509,8 @@ def lesson(dap, configuration):
         and isinstance(n.targets[0], ast.Name)
         and n.targets[0].id == "risk"
     ]
-    dap.launch(configuration, source, line)
+    (outcome,) = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Yield)]
+    dap.launch(configuration, source, (line, outcome))
     scores = []
     for case in range(3):
         tid, frame = dap.frame(source, "breakpoint")
@@ -528,11 +532,27 @@ def lesson(dap, configuration):
         score = next(v for v in values if v["name"].strip("'\"") == "score")
         scores.append(int(score["value"]))
         dap.call("continue", threadId=tid)
+        tid, frame = dap.frame(source, "breakpoint")
+        require(frame["line"] == outcome, "Missing decision breakpoint")
+        scopes = dap.call("scopes", frameId=frame["id"])["scopes"]
+        local = next(s for s in scopes if s["name"] == "Locals")
+        names = dap.call("variables", variablesReference=local["variablesReference"])["variables"]
+        actions = {
+            v["name"]: v["value"].strip("'\"")
+            for v in names
+            if v["name"] in ("at_shop", "at_office")
+        }
+        expected = ("notice", "deny") if case == 2 else ("allow", "allow")
+        require(
+            (actions.get("at_shop"), actions.get("at_office")) == expected, "Wrong site actions"
+        )
+        dap.call("continue", threadId=tid)
     require(dap.wait("event", "exited")["exitCode"] == 0, "Lesson failed")
     require(scores == [8, 5, 100], "Unexpected risk scores")
     dap.disconnect()
     print(
-        f"PASS 02: scripts/lesson.py:{line}, stepIn rules.evaluate, risk.score {scores}", flush=True
+        f"PASS 02: scripts/lesson.py:{line}/{outcome}, stepIn rules.evaluate, risk.score {scores}, notice/deny",
+        flush=True,
     )
 
 
