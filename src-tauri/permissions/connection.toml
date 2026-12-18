@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "manage-connection"
+description = "Only the packaged connection picker may start, inspect or close a workspace."
+commands.allow = ["status", "connect", "disconnect", "show_workspace"]

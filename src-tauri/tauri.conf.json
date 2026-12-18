@@ -1,0 +1,45 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Контур входа",
+  "version": "0.1.0",
+  "identifier": "io.github.quokyo.auth-behavior-monitor",
+  "build": {
+    "frontendDist": "../desktop/launcher"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": ["connection-manager"],
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; frame-src 'none'; object-src 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "Quokyo",
+    "category": "Utility",
+    "shortDescription": "Поведение пользователей при авторизации и во время сеанса",
+    "externalBin": ["binaries/abm-engine"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "15.0",
+      "hardenedRuntime": true
+    },
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": { "type": "offlineInstaller", "silent": true },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installMode": "currentUser",
+        "languages": ["Russian", "English"],
+        "displayLanguageSelector": false,
+        "compression": "lzma"
+      }
+    }
+  }
+}

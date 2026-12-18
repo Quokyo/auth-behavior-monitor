@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Контур входа · Подключение</title>
+    <link rel="stylesheet" href="launcher.css" />
+    <script defer src="launcher.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="brand"><img width="28" height="28" alt="" src="mark.svg" />Контур входа</span
+      ><span id="version"></span>
+    </header>
+    <main>
+      <section id="picker">
+        <h1>Выбор среды</h1>
+        <p>У каждой среды свои пользователи, правила и журнал. При переключении данные не копируются.</p>
+        <div class="modes" role="group" aria-label="Режим работы">
+          <button id="local" aria-pressed="true" type="button">На компьютере</button>
+          <button id="remote" aria-pressed="false" type="button">На сервере</button>
+        </div>
+        <form id="connect">
+          <div id="offline">
+            <strong>Автономный стенд</strong>
+            <p>
+              Кабинет, магазин «Модуль» и портал «Бюро» запустятся на этом компьютере. Интернет не нужен.
+            </p>
+          </div>
+          <div id="online" hidden>
+            <label for="url">Адрес кабинета</label>
+            <input
+              id="url"
+              type="url"
+              inputmode="url"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="https://console.example.org"
+              maxlength="255"
+            />
+            <label class="save"><input id="remember" type="checkbox" />Запомнить только адрес</label>
+          </div>
+          <button type="submit" class="primary" id="start">Запустить стенд</button>
+        </form>
+      </section>
+      <section id="session" hidden>
+        <h1 id="workspace-name">Рабочая среда</h1>
+        <p id="endpoint"></p>
+        <div class="windows">
+          <button type="button" class="open" data-role="0">
+            Кабинет оператора<span id="console"></span>
+          </button>
+          <button type="button" class="open" data-role="1">Модуль<span id="shop"></span></button>
+          <button type="button" class="open" data-role="2">Бюро<span id="office"></span></button>
+        </div>
+        <button id="leave" type="button">Сменить среду</button>
+        <div id="confirm" hidden>
+          <p>Рабочие окна закроются. Сохраните изменения и завершите сеансы в кабинете и на сайтах.</p>
+          <div class="buttons">
+            <button id="cancel" type="button">Остаться</button
+            ><button type="button" class="danger" id="disconnect">Отключиться</button>
+          </div>
+        </div>
+      </section>
+      <p role="status" id="activity" hidden></p>
+      <p role="alert" id="error" hidden></p>
+    </main>
+    <footer>Чтобы вернуться сюда, откройте меню «Подключение»</footer>
+  </body>
+</html>

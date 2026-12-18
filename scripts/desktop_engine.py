@@ -75,16 +75,16 @@ def audit(engine, commit=None):
         "sentinel.models",
         "sentinel.migrations.0001_initial",
         "sklearn.ensemble",
+        "sklearn.model_selection",
         "sklearn.cluster",
         "waitress.server",
         "pyotp",
     }
-    if (ROOT / "sentinel/lab/__init__.py").exists():
-        required.update(
-            "sentinel.lab." + path.stem
-            for path in (ROOT / "sentinel/lab").glob("*.py")
-            if path.name != "__init__.py"
-        )
+    required.update(
+        ".".join(path.relative_to(ROOT).with_suffix("").parts)
+        for path in (ROOT / "sentinel").rglob("*.py")
+        if path.name != "__init__.py"
+    )
     if required.difference(pyz.toc):
         raise SystemExit(f"Missing modules: {required.difference(pyz.toc)}")
     print(f"Engine audit passed: {len(items)} entries and {len(pyz.toc)} Python modules")
@@ -121,6 +121,8 @@ def build():
         "sklearn.cluster",
         "--hidden-import",
         "sklearn.ensemble",
+        "--hidden-import",
+        "sklearn.model_selection",
         "--hidden-import",
         "qrcode.image.svg",
         "--hidden-import",

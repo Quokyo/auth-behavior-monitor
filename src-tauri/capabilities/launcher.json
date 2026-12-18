@@ -1,0 +1,7 @@
+{
+  "identifier": "connection-manager",
+  "description": "Trusted built-in picker only. The console and both sites receive no IPC capabilities.",
+  "windows": ["launcher"],
+  "local": true,
+  "permissions": ["manage-connection"]
+}
