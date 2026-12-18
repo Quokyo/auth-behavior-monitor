@@ -45,6 +45,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
+      - run: node --test tests/test_doctor.mjs
       - run: npm ci
       - run: npm run build
       - name: Подготовка отладчика Python
@@ -57,5 +58,6 @@ jobs:
           python -m playwright install --with-deps chromium
           python scripts/webcheck.py
           python scripts/defense_check.py
+          python scripts/guide_check.py
           python scripts/lab_browser.py
           python scripts/pilot_browser.py

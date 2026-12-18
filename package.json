@@ -12,6 +12,8 @@
     "dev": "node scripts/studio.mjs start",
     "pilot:demo": "node scripts/studio.mjs pilot",
     "lesson": "node scripts/studio.mjs lesson",
+    "guide": "node scripts/studio.mjs guide",
+    "doctor": "node scripts/doctor.mjs",
     "verify": "node scripts/studio.mjs test"
   },
   "dependencies": {

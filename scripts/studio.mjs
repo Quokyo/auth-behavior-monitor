@@ -1,10 +1,10 @@
 /** Prepare an isolated Python environment and the same web build used by both clients. */
 import { spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { hash, matches, packageHash, webHash } from "./studio_hash.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const windows = process.platform === "win32"
@@ -64,18 +64,9 @@ function preparePython() {
     writeFileSync(stamp, digest)
   }
 }
-function hash(names) {
-  const h = createHash("sha256")
-  for (const n of names.sort()) h.update(n).update("\0").update(readFileSync(n)).update("\0")
-  return h.digest("hex")
-}
-function matches(file, hash) {
-  return existsSync(file) && readFileSync(file, "utf8") === hash
-}
 function build() {
   const modules = join(root, "node_modules", ".abm-deps")
-  const inputs = ["package.json", "package-lock.json"]
-  const packages = hash(inputs)
+  const packages = packageHash()
   if (
     action === "install" ||
     !matches(modules, packages) ||
@@ -84,11 +75,8 @@ function build() {
     npm("ci", "--no-audit", "--no-fund")
     writeFileSync(modules, packages)
   }
-  const sources = readdirSync("web", { recursive: true, withFileTypes: true })
-    .filter((f) => f.isFile())
-    .map((f) => join(f.parentPath, f.name))
   const stamp = join(cache, "web.sha256")
-  const digest = hash([...inputs, "tsconfig.json", ...sources])
+  const digest = webHash()
   if (action === "install" || !matches(stamp, digest) || !existsSync("dist/index.html")) {
     npm("run", "build")
     writeFileSync(stamp, digest)
@@ -97,10 +85,11 @@ function build() {
 try {
   if (Number(process.versions.node.split(".")[0]) !== 24)
     throw Error("Для проекта выбрана версия Node.js 24.")
-  if (!["install", "prepare", "start", "test", "lesson", "pilot"].includes(action))
+  if (!["install", "prepare", "start", "test", "lesson", "pilot", "guide"].includes(action))
     throw Error("Неизвестный режим")
   preparePython()
   if (action === "lesson") run(python, ["-m", "scripts.lesson"])
+  else if (action === "guide") run(python, ["-S", "-m", "scripts.guide"])
   else {
     build()
     if (action === "test") {

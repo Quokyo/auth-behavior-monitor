@@ -66,6 +66,36 @@
       }
     },
     {
+      "label": "Контур · Проверить готовность к защите",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/doctor.mjs"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Контур · Собрать практикум для защиты",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/studio.mjs", "guide"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
       "label": "Контур · Завершить временную репетицию",
       "type": "process",
       "command": "${workspaceFolder}/.venv/bin/python",
