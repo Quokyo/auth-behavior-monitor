@@ -37,7 +37,9 @@ def verify(channel=None):
                 assert int(el("#score strong").inner_text()) == score
                 assert el("#decision .deny").count() == el("#decision .notice").count() == alerts
             assert "141 → 100" in el("#sum").inner_text()
+            assert "10:00 UTC" in el("#reference").inner_text()
             el("#down").check()
+            assert "не получил своевременную оценку" in el("#reference").inner_text()
             assert "Без оценки" in el("#score").inner_text() and not el("#points dt").count()
             assert el("#decision .challenge").count() == 1
             el("#reserve").click()
@@ -81,10 +83,30 @@ def verify(channel=None):
                 )
                 assert el(".code-row").count() == len(step["code"])
             el('nav a[href="#results"]').click()
-            for i, count in enumerate(("7 440", "8 928")):
-                el("#experiments button").nth(i).click()
-                assert count in el("#findings h2").inner_text()
-            assert el("#admission .fail").count() == 2
+            # Repeat the transition so the original link and gate cannot leak into protocol 1.
+            for i in (0, 1, 0, 1):
+                choice = el("#experiments button").nth(i)
+                choice.click()
+                assert choice.get_attribute("aria-pressed") == "true"
+                assert el("#experiments [aria-pressed=true]").count() == 1
+                suffix = "-v2" if i else ""
+                for selector, name in (("#protocol", "study"), ("#findings a", "experiment")):
+                    assert el(selector).get_attribute("href").endswith(f"/docs/{name}{suffix}.md")
+                assert f"протокол {i + 1}" in el("#protocol").inner_text()
+                assert ("8 928" if i else "7 440") in el("#findings h2").inner_text()
+                actual = el("#findings tbody tr").evaluate_all(
+                    "rows => rows.map(r => Array.from(r.cells, c => c.textContent))"
+                )
+                assert actual == info["proof"][i]
+                assert el("#admission").is_visible() == (i == 1)
+                assert el("#validation").is_visible() == (i == 0)
+                shown = el("#results").inner_text()
+                if i:
+                    assert "16,78%" in shown and "23,44%" in shown and "Порог 65" not in shown
+                    assert el("#admission .fail:visible").count() == 2
+                else:
+                    assert "Порог 65" in shown and "235 из 288" in shown
+                    assert "16,78%" not in shown and "23,44%" not in shown
             el('nav a[href="#quiz"]').click()
             el("#next-question").click()
             el("#questions .chosen summary").click()
@@ -107,6 +129,9 @@ def verify(channel=None):
                     )
             page.emulate_media(media="print")
             assert el(".leaf:visible").count() == 2 and not el("#layout").is_visible()
+            route = el(".leaf").nth(1).inner_text()
+            assert "gate.login → gate.protected → bridge.decide" in route
+            assert "Протокол 2" in route and "порог 65" in route
             assert not errors and requests == ["file"], (errors, requests)
         finally:
             browser.close()

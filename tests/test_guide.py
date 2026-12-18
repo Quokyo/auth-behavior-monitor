@@ -45,9 +45,29 @@ def test_guide_shows_the_actual_code_and_published_denominators():
         lines = (guide.ROOT / item["path"]).read_text("utf-8").splitlines()
         i = item["line"] - 1
         assert item["code"] == lines[i : i + len(item["code"])]
-    assert book["route"][-1]["code"][0].strip() == "risk = rules.evaluate(event, history)"
+    lesson_step = book["route"][-1]
+    assert lesson_step["code"][0].strip() == "risk = rules.evaluate(event, history)"
+    assert lesson_step["code"][-1].strip() == "yield title, event, risk, at_shop, at_office"
+    assert all(key in lesson_step["text"] for key in ("F9", "F5", "F11", "yield"))
     assert book["fallback"][0][1:] == [["allow", "challenge"], ["deny", "deny"]]
     assert book["fallback"][-1][1:] == [["allow", "allow"], ["allow", "allow"]]
+
+
+def test_rehearsal_separates_trial_arms_from_independent_admission():
+    book = guide.content()
+    first, second = book["proof"]
+    for rows, totals in ((first, (1800, 480, 360, 360)), (second, (2160, 576, 432, 432))):
+        for (_, a, b), total in zip(rows, totals, strict=True):
+            for hit in (a, b):
+                assert int(hit.replace(" ", "").split("/")[1].split("(")[0]) == total
+    assert [row[1].split(" (")[0] for row in book["gate"]] == [
+        "677/4 320",
+        "241/1 152",
+        "770/864",
+        "763/864",
+    ]
+    reply = dict(book["quiz"])["Что проверяет пересчёт по журналу?"]
+    assert "сохранённым баллам B" in reply and "без повторного обхода деревьев" in reply
 
 
 def test_standalone_file_can_be_built_with_only_stdlib(tmp_path):
