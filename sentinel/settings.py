@@ -172,4 +172,4 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 CSRF_FAILURE_VIEW = "sentinel.middleware.csrf_failed"
-VERSION = "0.6.0"
+VERSION = "0.6.1"
