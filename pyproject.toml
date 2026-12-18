@@ -6,3 +6,6 @@ exclude = ["**/migrations", "src-tauri", "dist", "build"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra"
+DJANGO_SETTINGS_MODULE="sentinel.settings"
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]

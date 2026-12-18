@@ -10,8 +10,8 @@ def test_rejects_sensitive_files_before_push():
 
 
 def test_runtime_dependencies():
-    from sklearn.ensemble import RandomForestClassifier
     import pyotp
+    from sklearn.ensemble import RandomForestClassifier
 
     forest = RandomForestClassifier(n_estimators=5, random_state=224)
     forest.fit([[0], [1]], [0, 1])

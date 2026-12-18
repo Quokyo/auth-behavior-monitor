@@ -77,8 +77,13 @@ def respond(policy, op, score):
 
 def evaluate(e, history):
     """history contains earlier trusted observations only, newest first."""
-    known = lambda k: {h[k] for h in history if h.get(k)}
-    changed = lambda k: int(bool(e.get(k) and known(k) and e[k] not in known(k)))
+
+    def known(k):
+        return {h[k] for h in history if h.get(k)}
+
+    def changed(k):
+        return int(bool(e.get(k) and known(k) and e[k] not in known(k)))
+
     f = {k: changed(k) for k in ("device", "os", "browser", "region", "network", "ip")}
     f["cold"] = int(not history)
     f["hour"] = int(

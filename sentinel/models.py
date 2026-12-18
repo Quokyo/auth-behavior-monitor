@@ -1,0 +1,114 @@
+import uuid
+
+from django.contrib.auth.models import User
+from django.db import models
+from django.utils import timezone
+
+
+class Setting(models.Model):
+    name = models.CharField(max_length=100, primary_key=True)
+    data = models.JSONField(default=dict)
+    updated = models.DateTimeField(auto_now=True)
+
+
+class Profile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="identity")
+    subject = models.UUIDField(default=uuid.uuid4, unique=True)
+    group = models.CharField(max_length=1, blank=True)
+    participant = models.CharField(max_length=64, blank=True)
+    confirmed_at = models.DateTimeField(null=True)
+    otp = models.CharField(max_length=128, blank=True)
+    last_step = models.BigIntegerField(default=-1)
+    extra = models.JSONField(default=dict)
+
+
+class Access(models.Model):
+    sid = models.UUIDField(default=uuid.uuid4, primary_key=True, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    started = models.DateTimeField(default=timezone.now)
+    last_seen = models.DateTimeField(default=timezone.now)
+    expires = models.DateTimeField()
+    revoked = models.DateTimeField(null=True)
+    device = models.CharField(max_length=96)
+    context = models.JSONField(default=dict)
+
+
+class Policy(models.Model):
+    site = models.CharField(max_length=16)
+    version = models.PositiveIntegerField()
+    rules = models.JSONField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["site", "version"], name="one_policy_version")
+        ]
+
+
+class Event(models.Model):
+    site = models.CharField(max_length=16)
+    eid = models.UUIDField()
+    subject = models.UUIDField()
+    sid = models.UUIDField()
+    op = models.CharField(max_length=20)
+    at = models.DateTimeField()
+    received = models.DateTimeField(auto_now_add=True)
+    observation = models.JSONField()
+    evaluation = models.JSONField()
+    decision = models.CharField(max_length=16)
+    outcome = models.CharField(max_length=20, default="pending")
+    actual = models.CharField(max_length=16, blank=True)
+    rule = models.PositiveIntegerField()
+    fallback = models.BooleanField(default=False)
+    trusted = models.BooleanField(default=False)
+    reviewed = models.CharField(max_length=16, default="new")
+    label = models.CharField(max_length=16, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["site", "eid"], name="one_delivery")]
+        indexes = [
+            models.Index(fields=["site", "subject", "-at"]),
+            models.Index(fields=["site", "sid"]),
+            models.Index(fields=["-at"]),
+        ]
+
+
+class Trail(models.Model):
+    at = models.DateTimeField(auto_now_add=True)
+    actor = models.CharField(max_length=64)
+    verb = models.CharField(max_length=64)
+    site = models.CharField(max_length=16, blank=True)
+    ref = models.CharField(max_length=64, blank=True)
+    note = models.CharField(max_length=400, blank=True)
+
+
+class Delivery(models.Model):
+    created = models.DateTimeField(auto_now_add=True)
+    subject = models.UUIDField(null=True)
+    data = models.JSONField()
+    attempts = models.PositiveIntegerField(default=0)
+    retry = models.DateTimeField(default=timezone.now)
+
+
+class Termination(models.Model):
+    site = models.CharField(max_length=16)
+    sid = models.UUIDField()
+    created = models.DateTimeField(auto_now_add=True)
+    confirmed = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["site", "sid"], name="unique_stop")]
+
+
+class Research(models.Model):
+    created = models.DateTimeField(auto_now_add=True)
+    seed = models.PositiveIntegerField()
+    result = models.JSONField()
+    artifact = models.JSONField(default=dict)
+    active = models.BooleanField(default=False)
+
+
+class Rate(models.Model):
+    token = models.CharField(max_length=64, primary_key=True)
+    window = models.DateTimeField(default=timezone.now)
+    count = models.PositiveIntegerField(default=0)

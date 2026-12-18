@@ -1,6 +1,8 @@
 from copy import deepcopy
+
 import pytest
-from sentinel.rules import defaults, validate, respond, evaluate, band
+
+from sentinel.rules import band, defaults, evaluate, respond, validate
 
 
 def test_same_risk_different_sites_and_independent_configs():
