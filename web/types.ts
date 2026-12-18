@@ -1,3 +1,5 @@
+import type { PilotConfig } from "./Participation"
+
 export type Service = "console" | "shop" | "office"
 export type Site = Exclude<Service, "console">
 export type Op = "login" | "read" | "address" | "order" | "document" | "password" | "logout"
@@ -21,6 +23,7 @@ export type State = {
   user: User | null
   version: string
   scenario: string
+  pilot?: PilotConfig
   policy?: number | null
 }
 export type Observation = {
@@ -44,6 +47,7 @@ export type Observation = {
     features: Record<string, number>
     support: number
     baseline: boolean | null
+    pilot_alert?: boolean | null
     engine: string
     comparison?:
       | { run: number; status: "unavailable" }

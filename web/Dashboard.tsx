@@ -1,4 +1,6 @@
 import Lab from "./Lab"
+import PilotAdmin from "./PilotAdmin"
+import PilotStats from "./PilotStats"
 import { Graph, Trace, type Summary } from "./Watch"
 import {
   Admin,
@@ -21,6 +23,7 @@ import {
   ChevronRight,
   FileClock,
   FlaskConical,
+  UserRoundCheck,
   LayoutDashboard,
   Menu,
   Radar,
@@ -40,6 +43,7 @@ const pages = {
   profiles: "Профили",
   policy: "Правила",
   lab: "Эксперименты",
+  pilot: "Участники",
   audit: "Аудит",
   admin: "Настройки",
 }
@@ -52,6 +56,7 @@ const nav = {
   profiles: Users,
   policy: SlidersHorizontal,
   lab: FlaskConical,
+  pilot: UserRoundCheck,
   audit: ClipboardList,
   admin: Settings2,
 }
@@ -89,6 +94,23 @@ export function EventModal({
               ? "Сработало"
               : "Нет тревоги"}
         </dd>
+        {c.group && (
+          <>
+            <dt>Вариант исследования</dt>
+            <dd>
+              {c.group} ·{" "}
+              {r.pilot_alert == null ? "Нет оценки" : r.pilot_alert ? "Тревога" : "Без тревоги"}
+            </dd>
+            <dt>Отметка участника</dt>
+            <dd>
+              {e.label === "regular"
+                ? "Своё действие"
+                : e.label === "unknown"
+                  ? "Не узнаёт"
+                  : "Без отметки"}
+            </dd>
+          </>
+        )}
         <dt>Версия правил</dt>
         <dd>{e.version ? "v" + e.version : "Нет свежих правил"}</dd>
         <dt>Рекомендация</dt>
@@ -313,7 +335,7 @@ export default function Dashboard() {
         <div className="navLabel">Кабинет дежурного</div>
         <nav>
           {(Object.keys(pages) as Page[]).map((k) => {
-            if (k === "lab" && !user.owner) return null
+            if ((k === "lab" || k === "pilot") && !user.owner) return null
             const Icon = nav[k]
             return (
               <button key={k} onClick={() => navigate(k)} className={page === k ? "chosen" : ""}>
@@ -382,6 +404,12 @@ export default function Dashboard() {
           {info && page === "policy" && <Policies items={info.sites} />}
           {info && page === "admin" && <Admin info={info} />}
           {user.owner && page === "lab" && <Lab />}
+          {user.owner && page === "pilot" && (
+            <>
+              <PilotAdmin />
+              <PilotStats />
+            </>
+          )}
           {info && page === "audit" && <Audit logs={info.audit} />}
           {page === "profiles" && <Profiles events={events} profile={profile} />}
           {page === "sessions" && <Sessions items={subset} profile={profile} />}

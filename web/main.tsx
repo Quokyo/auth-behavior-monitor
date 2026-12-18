@@ -34,6 +34,7 @@ import "./sites.css"
 import "./watch.css"
 import { EntranceStory } from "./Watch"
 import Sites from "./Sites"
+import { PilotForm } from "./Participation"
 
 export function Mode() {
   const { state } = useApp()
@@ -73,7 +74,7 @@ export function Brand() {
 }
 export function Scenario() {
   const { state, send, busy } = useApp()
-  if (state.remote || state.service === "console") return null
+  if (state.remote || state.service === "console" || state.user?.study) return null
   return (
     <label className="scenario">
       <Radar size={17} />
@@ -152,6 +153,18 @@ function SignIn() {
   const owner = state.service === "console",
     setup = state.setup
   const [signup, change] = useState(setup)
+  const [study, showStudy] = useState<"join" | "withdraw">()
+  function showForm(mode?: "join" | "withdraw", hint = "", login = "") {
+    clear()
+    showStudy(mode)
+    change(false)
+    user(login)
+    pass("")
+    code("")
+    ask(false)
+    enroll(undefined)
+    say(hint)
+  }
   const [username, user] = useState(""),
     [password, pass] = useState(""),
     [otp, code] = useState("")
@@ -218,90 +231,120 @@ function SignIn() {
           </span>
           <Mode />
         </div>
-        <form
-          className="signin stack"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-        >
-          <div>
-            <h1>{title}</h1>
-            <p>
-              {setup
-                ? "Задайте логин и пароль первого администратора"
-                : registering
-                  ? "Выберите вымышленный логин и отдельный учебный пароль"
-                  : "Введите данные " + (owner ? "оператора" : "учебного аккаунта")}
-            </p>
-          </div>
-          {hint && (
-            <div className="notice">
-              <Check />
-              {hint}
+        {study && state.pilot && !owner ? (
+          <PilotForm
+            key={study}
+            mode={study}
+            back={(message, login) => showForm(undefined, message, login)}
+          />
+        ) : (
+          <form
+            className="signin stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              submit()
+            }}
+          >
+            <div>
+              <h1>{title}</h1>
+              <p>
+                {setup
+                  ? "Задайте логин и пароль первого администратора"
+                  : registering
+                    ? "Выберите вымышленный логин и отдельный учебный пароль"
+                    : "Введите данные " + (owner ? "оператора" : "учебного аккаунта")}
+              </p>
             </div>
-          )}
-          <label>
-            Логин
-            <div className="inputIcon">
-              <UserRound />
-              <input
-                required
-                autoFocus
-                autoComplete="username"
-                placeholder={owner ? "Логин оператора" : "Логин на сайте"}
-                value={username}
-                onChange={(e) => user(e.target.value)}
-                minLength={3}
-                maxLength={32}
-                pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*"
-                title="От 3 до 32 символов латиницей, без пробелов"
-              />
-            </div>
-          </label>
-          <Password fresh={registering} value={password} onChange={pass} />
-          {registering && !factor && (
-            <button
-              type="button"
-              className="link"
-              disabled={!username || busy}
-              onClick={() => send("enroll", { username }, (r) => enroll(r))}
-            >
-              <Fingerprint />
-              Подключить одноразовые коды
-            </button>
-          )}
-          {factor && <Qr reply={factor} />}
-          {(second || factor) && (
+            {hint && (
+              <div className="notice">
+                <Check />
+                {hint}
+              </div>
+            )}
             <label>
-              Код аутентификатора
+              Логин
               <div className="inputIcon">
-                <KeyRound />
+                <UserRound />
                 <input
-                  value={otp}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  onChange={(e) => code(e.target.value)}
                   required
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  placeholder="000000"
+                  autoFocus
+                  autoComplete="username"
+                  placeholder={owner ? "Логин оператора" : "Логин на сайте"}
+                  value={username}
+                  onChange={(e) => user(e.target.value)}
+                  minLength={3}
+                  maxLength={32}
+                  pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*"
+                  title="От 3 до 32 символов латиницей, без пробелов"
                 />
               </div>
             </label>
-          )}
-          <Warning text={error} />
-          <button className="primary big" disabled={busy || !online}>
-            {setup ? "Создать кабинет" : signup ? "Создать аккаунт" : "Войти"}
-            <ArrowRight />
-          </button>
-          {!owner && (
-            <button type="button" className="link center" onClick={toggle}>
-              {signup ? "Уже есть аккаунт? Войти" : "Создать учебный аккаунт"}
+            <Password fresh={registering} value={password} onChange={pass} />
+            {registering && !factor && (
+              <button
+                type="button"
+                className="link"
+                disabled={!username || busy}
+                onClick={() => send("enroll", { username }, (r) => enroll(r))}
+              >
+                <Fingerprint />
+                Подключить одноразовые коды
+              </button>
+            )}
+            {factor && <Qr reply={factor} />}
+            {(second || factor) && (
+              <label>
+                Код аутентификатора
+                <div className="inputIcon">
+                  <KeyRound />
+                  <input
+                    value={otp}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    onChange={(e) => code(e.target.value)}
+                    required
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    placeholder="000000"
+                  />
+                </div>
+              </label>
+            )}
+            <Warning text={error} />
+            <button className="primary big" disabled={busy || !online}>
+              {setup ? "Создать кабинет" : signup ? "Создать аккаунт" : "Войти"}
+              <ArrowRight />
             </button>
-          )}
-          <Scenario />
-        </form>
+            {!owner && !state.remote && (
+              <button type="button" className="link center" onClick={toggle}>
+                {signup ? "Уже есть аккаунт? Войти" : "Создать учебный аккаунт"}
+              </button>
+            )}
+            {!owner && !signup && state.pilot && (state.pilot.end > 0 || state.remote) && (
+              <div className="pilotActions">
+                {state.pilot.open && (
+                  <button
+                    className="link"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => showForm("join")}
+                  >
+                    Участвовать по приглашению
+                  </button>
+                )}
+                <button
+                  className="link"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => showForm("withdraw")}
+                >
+                  Отозвать согласие
+                </button>
+              </div>
+            )}
+            <Scenario />
+          </form>
+        )}
         <div className="authFoot">
           <ShieldCheck size={17} />
           {state.remote ? "Подключение по HTTPS" : "Данные остаются на этом устройстве"}

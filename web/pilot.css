@@ -1,0 +1,209 @@
+.signin.pilotForm {
+  gap: 18px;
+  max-width: 100%;
+}
+.signin.pilotForm.reading {
+  width: min(515px, 100%);
+}
+.pilotForm .link:first-child {
+  align-self: flex-start;
+}
+.pilotForm h1 {
+  font-size: clamp(23px, 2vw, 32px);
+  margin-bottom: 6px;
+}
+.pilotOptions,
+.pilotTerms,
+.pilotDescription,
+.pilotConsequences,
+.participation {
+  overflow-wrap: anywhere;
+}
+.pilotTerms {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.pilotTerms dl {
+  margin: 16px 0;
+}
+.pilotTerms dt {
+  font-size: 14px;
+  font-weight: 750;
+  margin: 14px 0 2px;
+}
+.pilotTerms dd {
+  margin-left: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.pilotForm .agreeRow,
+.pilotOptions label {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: row;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.agreeRow input[type="checkbox"],
+.pilotOptions input[type="radio"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.pilotOptions {
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.pilotOptions legend {
+  font-weight: 700;
+  margin-bottom: 12px;
+  padding: 0;
+}
+.pilotForm summary,
+.participation summary {
+  font-weight: 700;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+.pilotForm .pilotConsequences,
+.pilotConsequences {
+  color: #8f2f25;
+  line-height: 1.55;
+}
+.pilotActions {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.participation .pilotDanger {
+  color: #b6362c;
+}
+.pilotEntries {
+  max-height: 430px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.pilotEntry {
+  border-top: 1px solid var(--line);
+  padding: 14px 6px 14px 0;
+  gap: 12px;
+}
+.pilotEntry:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.pilotEntry > span,
+.participation > .between > span {
+  font-size: 13px;
+  color: var(--sub);
+}
+.pilotEntry > span {
+  flex: 1;
+}
+.pilotEntry > div {
+  min-width: 170px;
+}
+.pilotEntry .secondary {
+  padding: 8px 12px;
+  font-size: 13px;
+  min-height: 36px;
+}
+.pilotAdmin {
+  padding: 22px 24px;
+}
+.pilotDescription {
+  margin: 14px 0 20px;
+  max-width: 85ch;
+  line-height: 1.6;
+}
+.pilotDescription p + p {
+  margin-top: 5px;
+}
+.pilotDescription strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+.pilotAdmin .pilotReason {
+  color: #f5c46e;
+}
+.inviteRow {
+  display: grid;
+  grid-template-columns: 0.65fr 1.15fr 1.15fr 1.65fr auto;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.inviteRow.headings {
+  color: var(--sub);
+  font-size: 12px;
+}
+.inviteRow > small,
+.inviteRow > span > small {
+  display: none;
+}
+.noInvites {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 18px 0 2px;
+  color: var(--sub);
+}
+.pilotSecret {
+  font-family: var(--mono);
+  letter-spacing: 0;
+  font-size: clamp(12px, 2.7vw, 15px);
+}
+@media (max-width: 1030px) {
+  .inviteRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .inviteRow.headings {
+    display: none;
+  }
+  .inviteRow > span > small {
+    display: inline;
+    color: var(--sub);
+  }
+  .inviteRow button {
+    justify-self: start;
+  }
+}
+@media (max-width: 620px) {
+  .pilotAdmin {
+    padding: 16px;
+  }
+  .inviteRow {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .pilotEntry > span {
+    order: 3;
+    flex: 0 0 100%;
+  }
+  .pilotEntry > div {
+    min-width: 0;
+  }
+  .pilotEntry .secondary {
+    padding-inline: 7px;
+  }
+}
+@media print {
+  .pilotSecret {
+    display: none !important;
+  }
+}

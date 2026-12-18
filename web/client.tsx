@@ -28,6 +28,7 @@ type Pending = { path: string; data: Body; done?: Done; message: string }
 type Context = {
   state: State
   busy: boolean
+  endingSession: boolean
   error: string
   clear: () => void
   online: boolean
@@ -41,12 +42,13 @@ export const useApp = () => useContext(Session)!
 export function Mark({ small = false }: { small?: boolean }) {
   return <img className="mark" src={mark} width={small ? 30 : 38} height={small ? 30 : 38} alt="" />
 }
-async function request(path: string, token?: string, data?: Body) {
+async function request(path: string, token?: string, data?: Body, cancel?: AbortSignal) {
+  const timeout = AbortSignal.timeout(path === "research" ? 180000 : 15000)
   const r = await fetch("/api/" + path, {
     cache: "no-store",
     credentials: "same-origin",
     redirect: "error",
-    signal: AbortSignal.timeout(path === "research" ? 180000 : 15000),
+    signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout,
     ...(data
       ? {
           method: "POST",
@@ -59,17 +61,19 @@ async function request(path: string, token?: string, data?: Body) {
   return { result: await r.json(), ok: r.ok, status: r.status }
 }
 export function useRead<T>(path: string, period = 5000) {
-  const { revision, refresh } = useApp()
+  const { revision, refresh, endingSession } = useApp()
   const [data, set] = useState<T>()
   const [error, warn] = useState("")
   useEffect(() => {
+    if (endingSession) return
+    const controller = new AbortController()
     let live = true,
       loading = false
     async function load() {
       if (loading) return
       loading = true
       try {
-        const r = await request(path)
+        const r = await request(path, undefined, undefined, controller.signal)
         if (live) {
           if (r.ok) {
             set(r.result)
@@ -89,9 +93,10 @@ export function useRead<T>(path: string, period = 5000) {
     const t = period ? window.setInterval(load, period) : undefined
     return () => {
       live = false
+      controller.abort()
       clearInterval(t)
     }
-  }, [path, revision, refresh, period])
+  }, [path, revision, refresh, period, endingSession])
   return { data, error }
 }
 export function Modal({
@@ -148,6 +153,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, set] = useState<State>()
   const [error, warn] = useState("")
   const [busy, work] = useState(false)
+  const [endingSession, endSession] = useState(false)
   const [revision, bump] = useState(0)
   const [online, connect] = useState(true)
   const [updated, seen] = useState(new Date())
@@ -201,7 +207,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   async function send(path: string, input: Body = {}, done?: Done) {
     if (locked.current || !online) return
     const data = { id: crypto.randomUUID(), ...input }
+    const leaving = path === "logout" || (path === "pilot" && input.kind === "withdraw")
     locked.current = true
+    if (leaving) endSession(true)
     work(true)
     warn("")
     say("")
@@ -218,6 +226,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (status === 403 || status === 401) ask(undefined)
       } else {
         ask(undefined)
+        if (leaving) {
+          run.current++
+          set((current) => current && { ...current, user: null, csrf: result.csrf || current.csrf })
+        }
         const suffix = result.fallback
           ? " · Резервный режим"
           : result.decision === "notice"
@@ -232,6 +244,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       connect(false)
     } finally {
       locked.current = false
+      if (leaving) endSession(false)
       work(false)
     }
     if (reply && !reply.error) done?.(reply)
@@ -243,7 +256,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
   return (
     <Session.Provider
-      value={{ state, send, error, busy, clear: () => warn(""), online, updated, refresh, revision }}
+      value={{
+        state,
+        send,
+        error,
+        busy,
+        endingSession,
+        clear: () => warn(""),
+        online,
+        updated,
+        refresh,
+        revision,
+      }}
     >
       {children}
       {!online && (

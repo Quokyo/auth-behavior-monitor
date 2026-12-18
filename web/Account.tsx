@@ -4,6 +4,7 @@ import { Password, Qr } from "./main"
 import { useApp, type Reply } from "./client"
 import { operations, outcomes, stamp, type Op } from "./types"
 import { Pill } from "./Dashboard"
+import { Participation } from "./Participation"
 
 type Session = { sid: string; device: string; started: string; last: string; expires: string }
 type RecordRow = {
@@ -33,6 +34,7 @@ export function Account({ data }: { data: AccountData }) {
           {user.username} · профиль <code>{user.subject.slice(0, 8)}</code>
         </p>
       </div>
+      {user.study && state.pilot && <Participation />}
       <div className="gridTwo">
         <section className="siteCard stack">
           <h2 className="row">
@@ -140,7 +142,7 @@ export function Account({ data }: { data: AccountData }) {
           </div>
         ))}
       </section>
-      {state.service !== "console" && (
+      {state.service !== "console" && !user.study && (
         <section className="siteCard stack">
           <h2>История доступа</h2>
           <div>

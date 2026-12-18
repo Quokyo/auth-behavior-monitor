@@ -1,0 +1,225 @@
+.pilotStats {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px 24px;
+}
+.pilotStats p {
+  margin: 0;
+  max-width: 92ch;
+  font-size: 14px;
+  line-height: 20px;
+}
+.pilotStats :is(header, .psActions, .psSelection, .psDifference) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.pilotStats header {
+  justify-content: space-between;
+}
+.pilotStats .psActions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--sub);
+  font-weight: 500;
+  font-size: 14px;
+}
+.pilotStats .psActions button:hover {
+  color: var(--accent);
+}
+.pilotStats .psSelection :is(p, select) {
+  color: var(--ink);
+  font-size: 14px;
+  max-width: 100%;
+}
+.pilotStats .psSelection select + p {
+  display: none;
+}
+.pilotStats .psSelection span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.pilotStats h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.pilotStats .psDifference {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  column-gap: 16px;
+}
+.pilotStats .psDifference strong {
+  font-size: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.pilotStats :is(.psNotes, .psBlock) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+}
+.pilotStats .psBlock {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.pilotStats .psExtras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 28px;
+}
+.pilotStats .psExtras p,
+.pilotStats .psNotes p {
+  font-size: 13px;
+}
+.pilotStats .psTable {
+  table-layout: fixed;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.pilotStats .psTable :is(th, td) {
+  width: 30%;
+  padding: 8px 4px 8px 8px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  text-align: right;
+  font-size: 14px;
+  line-height: 20px;
+  background: transparent;
+}
+.pilotStats .psTable :is(th, td):first-child {
+  width: 40%;
+  padding-left: 0;
+  text-align: left;
+  color: var(--sub);
+}
+.pilotStats .psTable thead th {
+  font-weight: 500;
+  color: var(--sub);
+}
+.pilotStats .psTable td strong {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.pilotStats .psTable td small {
+  color: var(--sub);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 16px;
+  margin-top: 4px;
+}
+.pilotStats .psSlices tr:first-child :is(th, td) {
+  padding-top: 16px;
+}
+.pilotStats .psFlow :is(th, td) {
+  padding: 6px 4px;
+  text-align: right;
+  font-size: 13px;
+}
+.pilotStats .psFlow thead th[colspan],
+.pilotStats .psFlow thead tr:nth-child(2) th,
+.pilotStats .psFlow td {
+  text-align: center;
+}
+.pilotStats .psFlow thead tr:nth-child(2) th {
+  width: 15%;
+  border-top: 0;
+}
+.pilotStats .psFlow :is(tbody td:nth-child(n + 4), thead th:nth-child(n + 3)) {
+  background: var(--tint);
+}
+.pilotStats .psDelivery .psTable {
+  max-width: 620px;
+}
+@media screen and (max-width: 650px) {
+  .pilotStats {
+    padding: 16px;
+    gap: 12px;
+  }
+  .pilotStats .psActions button {
+    min-height: 40px;
+  }
+  .pilotStats .psTable :is(th, td) {
+    font-size: 13px;
+    line-height: 18px;
+    padding-inline: 4px 0;
+  }
+  .pilotStats .psFlow thead th[colspan] {
+    font-size: 12px;
+  }
+  .pilotStats .psTable td small {
+    font-size: 11px;
+  }
+  .pilotStats .psExtras {
+    gap: 16px;
+  }
+}
+@media print {
+  :root[data-app="console"]:has(.pilotStats) {
+    color-scheme: light;
+    --ink: #101214;
+    --sub: #303840;
+    --muted: #4b5057;
+    --line: #c8cbd0;
+    --card: white;
+    --bg: white;
+    --tint: #f0f3f6;
+    background: white;
+    color: var(--ink);
+  }
+  body:has(.pilotStats) .workspace > :not(.pilotStats),
+  body:has(.pilotStats) :is(.rail, .top, .attention, .toast, .navShade, .running, dialog),
+  body:has(.pilotStats) .pilotStats :is(.psActions, select, .psDelivery) {
+    display: none !important;
+  }
+  body:has(.pilotStats) :is(.dashboard, .workspace),
+  body:has(.pilotStats) .pilotStats.panel {
+    display: block;
+    padding: 0;
+    border: 0;
+    margin: 0;
+  }
+  .pilotStats .psSelection select + p {
+    display: block;
+  }
+  .pilotStats .psSelection,
+  .pilotStats .psDifference,
+  .pilotStats .psNotes,
+  .pilotStats .psTable,
+  .pilotStats .psExtras {
+    margin: 12px 0;
+  }
+  .pilotStats .psExtras {
+    display: block;
+  }
+  .pilotStats .psBlock {
+    display: block;
+    break-inside: avoid;
+    padding-top: 8px;
+  }
+  .pilotStats .psTable :is(th, td),
+  .pilotStats .psTable td small,
+  .pilotStats p,
+  .pilotStats .psExtras p,
+  .pilotStats .psNotes p {
+    padding-block: 3px;
+    line-height: 15px;
+    font-size: 12px;
+    max-width: none;
+  }
+  .pilotStats .psTable td small {
+    margin-top: 0;
+    padding: 0;
+  }
+  .pilotStats .psNotes {
+    display: block;
+  }
+}
