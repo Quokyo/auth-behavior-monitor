@@ -14,8 +14,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
+    from . import deploy_restore
     from .deploy import ROLES, outside_git, private, require, write
 else:
+    import deploy_restore
+
     from deploy import ROLES, outside_git, private, require, write
 
 
@@ -62,6 +65,28 @@ def auth(node, metadata):
     require(re.fullmatch(r"[a-f0-9]{64}", key), "Проверьте ключ проверки резервной копии")
     content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode()
     return hmac.digest(bytes.fromhex(key), content, "sha256").hex()
+
+
+def sql(node, role, name, statement, *, admin=False):
+    """Quiet, transactional PostgreSQL command. No untrusted identifiers or row output."""
+    return run(
+        db(
+            node,
+            role,
+            "psql",
+            "-X",
+            "-w",
+            "-U",
+            "postgres" if admin else "abm_app",
+            "-d",
+            name,
+            "--set=ON_ERROR_STOP=on",
+            "--single-transaction",
+            "-Atqc",
+            statement,
+            admin=admin,
+        )
+    )
 
 
 def check_db(node, role, name):
@@ -159,7 +184,7 @@ def restore(node, role, image, archive, identity):
     with (archive / "data.age").open("rb") as source:
         metadata = verify(node, role, archive, source)
         require(metadata["image"] == image, "Сначала разверните версию из резервной копии")
-        name = "abm_restore_" + secrets.token_hex(8)
+        name = "abm_pending_" + secrets.token_hex(8)
         run(
             db(
                 node,
@@ -177,6 +202,7 @@ def restore(node, role, image, archive, identity):
             )
         )
         try:
+            sql(node, role, "postgres", deploy_restore.prepare(name), admin=True)
             pipe(
                 ["age", "-d", "-i", str(identity)],
                 db(
@@ -195,27 +221,23 @@ def restore(node, role, image, archive, identity):
                 ),
                 stdin=source,
             )
-            run(
-                db(
-                    node,
-                    role,
-                    "psql",
-                    "-X",
-                    "-w",
-                    "-U",
-                    "abm_app",
-                    "-d",
-                    name,
-                    "-c",
-                    "REVOKE ALL ON DATABASE " + name + " FROM PUBLIC",
-                )
-            )
             check_db(node, role, name)
-        except (OSError, ValueError) as exc:
+            result = sql(node, role, name, deploy_restore.cleanup(name, role))
+            require(result.strip() == deploy_restore.CLEAN, "Проверка очистки не пройдена.")
+            target, finalize = deploy_restore.publish(name)
+            sql(node, role, "postgres", finalize, admin=True)
+        except (OSError, ValueError, KeyboardInterrupt) as exc:
+            # Never expose a failed copy as an abm_restore_* candidate.
+            try:
+                sql(node, role, "postgres", deploy_restore.quarantine(name), admin=True)
+            except (OSError, ValueError) as isolation_error:
+                raise ValueError(
+                    f"Восстановление прервано. Не удалось подтвердить изоляцию базы {name}."
+                ) from isolation_error
             raise ValueError(
-                f"Восстановление не завершено. Проверьте отдельную базу {name}."
+                f"Восстановление не завершено. Подключения к временной базе {name} запрещены."
             ) from exc
-    return name
+    return target
 
 
 def main():

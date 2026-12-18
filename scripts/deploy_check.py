@@ -261,33 +261,194 @@ for op, row in policy["rules"]["matrix"].items():
     heartbeat(root)
 
 
-def round_trip(root):
+# This fixture stays on the disposable CI runner. No user passwords, tokens or
+# identifiers are written to the console. App processes are stopped during the dump.
+RESTORE_IMPORTS = """
+import time
+from datetime import timedelta
+from uuid import uuid4
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
+from django.utils import timezone
+from sentinel.models import (
+    Access, Delivery, Document, Event, Intent, PilotEnrollment, PilotEntry, PilotInvitation,
+    PilotLabel, PilotRemoval, Policy, Profile, Purchase, Rate, Research, Setting, Termination, Trail
+)
+"""
+
+SEED_RESTORE = (
+    RESTORE_IMPORTS
+    + """
+later = timezone.now() + timedelta(hours=2)
+site = 'shop' if settings.ROLE == 'console' else settings.ROLE
+regular = User.objects.create_user(username='ordinary', password=ordinary_password)
+ordinary = Profile.objects.create(user=regular)
+student = User.objects.create_user(username='study')
+profile = Profile.objects.create(user=student, group='A', confirmed_at=timezone.now())
+access = Access.objects.create(user=student, expires=later, device='synthetic')
+Access.objects.create(user=regular, expires=later, device='synthetic')
+Intent.objects.create(key=uuid4(), binding='test', user=regular, ticket={}, expires=later)
+Session.objects.create(session_key='synthetic-session', session_data='-', expire_date=later)
+for person in [regular, student]:
+    Document.objects.create(author=person, title='Fixture', body='Local only')
+    Purchase.objects.create(buyer=person, total=100, items=[], location='sample')
+    Delivery.objects.create(subject=person.identity.subject, data={})
+Rate.objects.get_or_create(token='synthetic')
+Termination.objects.create(site=site, sid=access.sid)
+run = Research.objects.create(seed=8601, result={})
+inv = PilotInvitation.objects.create(
+    research=run, group='A', digest='f'*64, study_end=int(later.timestamp()), expires=later
+)
+PilotEnrollment.objects.create(invitation=inv, site=site, subject=profile.subject)
+PilotRemoval.objects.create(site=site, subject=uuid4())
+base = dict(site=site, op='login', at=timezone.now(), evaluation={}, decision='allow', rule=1)
+def observation(group):
+    return dict(group=group, os='Linux', device='desktop', browser='Firefox', region=None,
+                simulated=True, valid=True, failures=0, at=base['at'].isoformat())
+entry = Event.objects.create(
+    **base, eid=uuid4(), sid=access.sid, observation=observation('A'), subject=profile.subject
+)
+PilotEntry.objects.create(profile=profile, eid=entry.eid, op=entry.op, at=entry.at, pending=True)
+PilotLabel.objects.create(event=entry, source='task', revision=1)
+# A lost binding must not make the event look ordinary.
+Event.objects.create(**base, eid=uuid4(), sid=uuid4(), observation=observation('B'), subject=uuid4())
+for state in ['waiting', 'verified']:
+    Event.objects.create(**base, eid=uuid4(), sid=uuid4(), observation=observation(''),
+                         subject=ordinary.subject, outcome=state)
+Trail.objects.create(actor=str(profile.subject), verb='study-action')
+Trail.objects.create(actor='operator', verb='study-review', ref=str(entry.eid), site=site)
+Trail.objects.create(actor='operator', verb='study-stop', ref=str(access.sid), site=site)
+Trail.objects.create(actor=str(ordinary.subject), verb='ordinary-action')
+Setting.objects.update_or_create(name='peer:'+site, defaults={'data': {'sessions': [{}]}})
+Setting.objects.update_or_create(name='pilot:console', defaults={'data': {'open': True}})
+Setting.objects.update_or_create(name='policy', defaults={'data': {'signed': 'stale'}})
+Setting.objects.create(name='purged:'+'a'*64)
+"""
+)
+
+CHECK_RESTORE = (
+    RESTORE_IMPORTS
+    + """
+assert not User.objects.filter(username='study').exists()
+regular = User.objects.get(username='ordinary')
+assert Document.objects.get().author == regular
+assert Purchase.objects.get().buyer == regular
+assert Research.objects.filter(seed=8601).exists()
+assert not Trail.objects.filter(verb__startswith='study-').exists()
+assert Trail.objects.filter(verb='ordinary-action').exists()
+assert set(Event.objects.values_list('outcome', flat=True)) == {'verified', 'expired'}
+assert Event.objects.count() == 2 and not Event.objects.exclude(subject=regular.identity.subject).exists()
+assert Setting.objects.filter(name='purged:'+'a'*64).exists()
+assert not Setting.objects.exclude(name='initialized').exclude(name__startswith='purged:').exists()
+for table in (Session, Access, Intent, Termination, Delivery, Rate, PilotEntry, PilotEnrollment,
+              PilotRemoval, PilotInvitation, PilotLabel):
+    assert not table.objects.exists(), table.__name__
+if settings.ROLE == 'console':
+    assert Policy.objects.filter(site='shop').exists()
+    assert User.objects.get(username='synthetic').identity.last_step > 0
+"""
+)
+
+
+CHECK_ORDINARY = """
+import json
+from urllib.parse import urlsplit
+from uuid import uuid4
+from django.conf import settings
+from django.test import Client
+site = settings.ROLE
+origin = settings.ORIGINS[site]
+client = Client(HTTP_HOST=urlsplit(origin).netloc, enforce_csrf_checks=True)
+
+def get(path):
+    rsp = client.get('/api/' + path, secure=True)
+    assert rsp.status_code == 200
+    return rsp.json()
+
+def post(path, **data):
+    csrf = get('state')['csrf']
+    rsp = client.post('/api/' + path, {'id': str(uuid4()), **data}, secure=True,
+        content_type='application/json', HTTP_X_CSRFTOKEN=csrf, HTTP_ORIGIN=origin)
+    assert rsp.status_code == 200
+    return rsp.json()
+
+assert not get('state')['pilot']['open']
+login = post('login', username='ordinary', password=ordinary_password)
+assert not login['fallback'] and not get('state')['user']['study']
+if site == 'shop':
+    read = post('resource', kind='history')
+    assert read['orders'][0]['total'] == 100
+else:
+    doc = next(d for d in get('account')['documents'] if d['personal'])
+    read = post('resource', kind='open', ref=doc['ref'])
+    assert read['document']['body'] == 'Local only'
+assert not read['fallback']
+post('logout')
+assert not get('state')['user']
+"""
+
+
+def snapshot_shell(root, node, role, name, code):
+    compose(
+        root,
+        node,
+        "run",
+        "--rm",
+        "-T",
+        "--no-deps",
+        "-e",
+        "PGDATABASE=" + name,
+        role,
+        "python",
+        "manage.py",
+        "shell",
+        "--verbosity",
+        "0",
+        stdin=code,
+    )
+
+
+def round_trip(root, auth):
+    passwords = {role: secrets.token_urlsafe(24) for role in deploy.ROLES}
     identity = root / "identity"
     run("age-keygen", "-o", identity)
     recipient = run("age-keygen", "-y", identity, capture=True)
     for node, roles in deploy.NODES.items():
+        compose(root, node, "stop", "edge", *roles)
+    for node, roles in deploy.NODES.items():
+        directory = root / node
+        manifest = directory / "compose.yaml"
+        config = json.loads(manifest.read_text("utf8"))
         for role in roles:
-            print("Backup and restore", role, flush=True)
-            directory = root / node
+            print("Backup, quarantine and restore", role, flush=True)
+            seed = f"ordinary_password = {passwords[role]!r}\n" + SEED_RESTORE
+            snapshot_shell(root, node, role, "abm", seed)
             archive = deploy_backup.save(directory, role, IMAGE, root, recipient)
             name = deploy_backup.restore(directory, role, IMAGE, archive, identity)
             if role == "console":
-                users = deploy_backup.run(
-                    deploy_backup.db(
-                        directory,
-                        role,
-                        "psql",
-                        "-X",
-                        "-w",
-                        "-U",
-                        "abm_app",
-                        "-d",
-                        name,
-                        "-Atqc",
-                        "SELECT count(*) FROM auth_user WHERE username = 'synthetic'",
-                    )
-                )
-                assert users.strip() == b"1"
+                # The restored MFA state closes every TOTP step in the old window.
+                fresh_after = time.monotonic() + 61
+            snapshot_shell(root, node, role, name, CHECK_RESTORE)
+            snapshot_shell(
+                root,
+                node,
+                role,
+                "abm",
+                RESTORE_IMPORTS
+                + "assert PilotInvitation.objects.exists() and User.objects.filter(username='study').exists()",
+            )
+            # CI only. No live database is renamed or overwritten during this check.
+            config["services"][role]["environment"]["PGDATABASE"] = name
+        deploy.write(manifest, config, 0o600)
+    print("Restarting all services on clean copies", flush=True)
+    for node in ("analysis", "sites"):
+        compose(root, node, "up", "-d", "--wait", "--wait-timeout", "180")
+    heartbeat(root)
+    for role in deploy.NODES["sites"]:
+        shell(root, f"ordinary_password = {passwords[role]!r}\n" + CHECK_ORDINARY, role)
+    time.sleep(max(0, fresh_after - time.monotonic()))
+    probe(root, auth)
 
 
 def exercise(root):
@@ -321,8 +482,8 @@ def exercise(root):
     probe(root, auth)
     shell(root, forwarded(CLIENT))
     rotation(root)
-    round_trip(root)
     outage(root)
+    round_trip(root, auth)
     print("Server checks passed", flush=True)
 
 
