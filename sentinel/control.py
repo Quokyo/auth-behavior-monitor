@@ -1,12 +1,13 @@
 """Operator scope, policy publication, status and incident workflow."""
 
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.db.models.functions import TruncHour, TruncMinute
 from django.utils import timezone
 
 from . import bridge, collector, identity, rules, wire
@@ -45,6 +46,40 @@ def brief(e):
     }
 
 
+ATTENTION = (
+    Q(fallback=True) | ~Q(decision="allow") | Q(actual="challenge") | Q(reviewed="confirmed")
+)
+
+
+def trends(items, window):
+    ensure(window in ("30", "1440"), "Неизвестный период")
+    span = 60 if window == "30" else 3600
+    count = 30 if window == "30" else 24
+    now = timezone.now()
+    start = int(now.timestamp()) // span * span - (count - 1) * span
+    buckets = [
+        {"at": (start + i * span) * 1000, "total": 0, "alerts": 0, "logins": 0, "denied": 0}
+        for i in range(count)
+    ]
+    group = TruncHour if span == 3600 else TruncMinute
+    rows = (
+        items.filter(at__gte=datetime.fromtimestamp(start, UTC), at__lte=now)
+        .annotate(slot=group("at"))
+        .values("slot")
+        .annotate(
+            total=Count("pk"),
+            alerts=Count("pk", filter=ATTENTION),
+            logins=Count("pk", filter=Q(op="login")),
+            denied=Count("pk", filter=Q(outcome="denied")),
+        )
+    )
+    for row in rows:
+        index = (int(row["slot"].timestamp()) - start) // span
+        for key in ("total", "alerts", "logins", "denied"):
+            buckets[index][key] = row[key]
+    return {"series": buckets, "start": start * 1000, "end": int(now.timestamp()) * 1000}
+
+
 def stream(request):
     allowed = sites_for(request.user)
     site = request.GET.get("site")
@@ -52,9 +87,11 @@ def stream(request):
     if site:
         ensure(site in allowed, "У вас нет прав на этот сайт", 403)
         items = items.filter(site=site)
+    window = request.GET.get("window")
+    overview = trends(items, window) if window else {}
     scope = request.GET.get("scope", "")
     if scope == "alerts":
-        items = items.filter(Q(fallback=True) | ~Q(decision="allow") | Q(reviewed="confirmed"))
+        items = items.filter(ATTENTION)
     subject = request.GET.get("subject")
     if subject:
         items = items.filter(subject=wire.as_id(subject))
@@ -63,6 +100,7 @@ def stream(request):
         items = items.filter(pk__lt=int(before))
     rows = list(items.order_by("-id")[:101])
     return {
+        **overview,
         "events": [brief(e) for e in rows[:100]],
         "next": rows[99].pk if len(rows) > 100 else None,
     }
