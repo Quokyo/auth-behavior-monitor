@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+  <title>Контур входа · Практикум к защите</title>
+  <link rel="icon" href="data:image/svg+xml;base64,@@MARK@@">
+  <style>@@CSS@@</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img alt="" width="34" height="34" src="data:image/svg+xml;base64,@@MARK@@"><strong>Контур входа</strong><span>Практикум к защите</span></div>
+    <button id="print" class="outline" type="button" title="Печать памятки на двух листах">Распечатать памятку</button>
+  </header>
+  <noscript>Для расчёта примеров откройте файл в браузере с включённым JavaScript. В папке docs есть текстовые инструкции vscode.md и defense.md.</noscript>
+  <div id="layout">
+    <aside>
+      <p class="eyebrow">ВКР № 224</p>
+      <nav aria-label="Разделы">
+       <a href="#risk"><span>01</span>Оценка риска</a>
+       <a href="#trace"><span>02</span>Путь запроса</a>
+       <a href="#start"><span>03</span>Запуск в VS Code</a>
+       <a href="#talk"><span>04</span>Репетиция</a>
+       <a href="#results"><span>05</span>Эксперименты</a>
+       <a href="#quiz"><span>06</span>Вопросы комиссии</a>
+      </nav>
+      <footer>
+        <a id="repo" href="https://github.com/Quokyo/auth-behavior-monitor" target="_blank" rel="noreferrer">Quokyo / GitHub ↗</a>
+        <small>Версия @@VERSION@@ <span id="revision"></span></small>
+        <a id="history-link" target="_blank" rel="noreferrer">История изменений ↗</a>
+        <button id="about">Об этом файле</button>
+      </footer>
+    </aside>
+    <main>
+     <section id="risk">
+      <div class="intro">
+        <h1>Как считается риск</h1>
+        <p>Поменяйте одно условие и сравните решения двух сайтов. Примеры рассчитаны тем же Python-кодом, который вызывается при входе.</p>
+      </div>
+      <div class="presets" role="group" aria-label="Примеры">
+        <button>Первый вход</button><button>Сменился IP</button><button>Смена устройства</button><button>Москва → Париж</button>
+      </div>
+      <div class="spread">
+        <form id="factors" autocomplete="off">
+          <h2>Условия запроса</h2>
+          <div class="select-group">
+           <label>Действие<select id="op"><option value="first">Первый вход без истории</option><option value="login">Повторный вход</option><option value="read">Чтение в том же сеансе</option></select></label>
+           <label>Откуда пришёл запрос<select id="net"><option value="0">Тот же IP</option><option value="1">Новый IP в прежней сети</option><option value="2">Новая сеть и новый IP</option></select></label>
+          </div>
+          <div id="fields"></div>
+          <div class="connection"><label><input id="down" type="checkbox">Анализатор не ответил</label></div>
+          <p id="reference" class="muted"></p>
+        </form>
+        <div class="output" aria-live="polite">
+         <div class="scoreline"><div><p class="eyebrow">Оценка правил</p><div id="score"></div></div><b id="level"></b></div>
+         <svg id="scale" viewBox="0 0 400 48" aria-hidden="true"></svg>
+         <div id="sum"></div>
+         <dl id="points"></dl>
+         <div id="decision"></div>
+         <p id="reason"></p>
+        </div>
+      </div>
+      <div class="below"><a href="#trace" id="lesson-go">Показать расчёт в коде →</a><button type="button" id="reserve">Реакции на сбой по операциям</button></div>
+      <details class="fine"><summary>Условия и границы расчёта</summary>
+      <p>Здесь показана шкала локальных правил по умолчанию для обычного учебного аккаунта. Пример предполагает правильный пароль, необходимые права, отсутствие подтверждённого инцидента и отзыва сеанса. В таблице нет личных данных. Расчёт не подключается к вашему кабинету и не учитывает изменения его правил.</p>
+      <p>Признаки переключаются по отдельности, чтобы было видно вклад каждого. Возможны искусственные сочетания. IP и сеть связаны. Время сравнивается по 24-часовому кругу. Москва и Париж — заданные условия локального показа.</p></details>
+     </section>
+     <section id="trace" hidden>
+      <div class="intro"><h1>Путь одного запроса</h1>
+      <p>Выберите шаг. Код и номера строк взяты из проекта при сборке этой памятки.</p></div>
+      <div class="trace">
+       <div id="sequence" role="group" aria-label="Этапы обработки"></div>
+       <article id="excerpt">
+        <h2 id="step-title"></h2>
+        <p id="step-text"></p>
+        <div class="code-wrap"><div class="file"><span id="filename"></span><a target="_blank" rel="noreferrer" id="source">GitHub ↗</a></div>
+        <pre tabindex="0" aria-label="Фрагмент кода" id="code"></pre></div>
+        <div class="below editor"><a id="edit">Открыть в VS Code</a><button id="copy">Скопировать путь</button></div>
+        <p class="muted" id="jump"></p>
+        <details id="question"><summary></summary><p></p></details>
+       </article>
+      </div>
+      <details class="fine"><summary>Какие данные хранятся и где</summary>
+        <p>Площадка хранит отдельные профили (Profile), сеансы (Access), состояния запросов (Intent) и квитанции (Delivery). У анализатора есть журнал событий (Event), версии правил (Policy) и аудит (Trail). Схема описана в sentinel/models.py.</p>
+        <p>На ноутбуке это три процесса с разными базами SQLite. В серверной конфигурации оба сайта расположены на первом узле, анализатор с кабинетом на втором. Каждая служба получает свою базу PostgreSQL. Отказ узла сайтов по этой схеме не компенсируется.</p>
+      </details>
+     </section>
+     <section id="start" hidden>
+      <div class="intro"><h1>Как запустить проект</h1><p>До показа подготовьте ноутбук с доступом к интернету. Для самой репетиции достаточно локальных служб.</p></div>
+      <ol class="setup">
+       <li><div><h2>Открыть папку проекта</h2>
+       <p>В VS Code выберите «Файл → Открыть папку» и укажите <code>auth-behavior-monitor</code>. В корне видны <code>.vscode</code>, <code>package.json</code> и <code>run.py</code>. Нужны Python 3.14, Node.js 24 и расширения Microsoft Python и Python Debugger.</p>
+       <a id="editor-folder">Открыть папку в VS Code →</a></div></li>
+       <li><div><h2>Подготовить окружение один раз</h2><p>В меню «Терминал → Создать терминал» выполните команду ниже. В PowerShell при ограничении скриптов используйте <code>npm.cmd run setup</code>.</p>
+       <pre class="cli">npm run setup</pre>
+       <p>Установка создаёт <code>.venv</code>, ставит библиотеки Python и интерфейса, затем собирает сайт. На подготовленной машине повторять установку перед каждой защитой не требуется.</p></div></li>
+       <li><div><h2>Запустить профиль 01</h2><p>Откройте «Запуск и отладка» и нажмите <kbd>F5</kbd>. На Mac может понадобиться <kbd>Fn</kbd> + <kbd>F5</kbd>. Кабинет откроется после готовности всех служб. Создайте первого администратора с отдельным паролем от 15 символов и по одному вымышленному аккаунту на двух сайтах.</p>
+       <div class="ports"><a href="http://127.0.0.1:9740" target="_blank" rel="noreferrer">9740 · Кабинет</a><a href="http://127.0.0.1:9741" target="_blank" rel="noreferrer">9741 · Модуль</a><a href="http://127.0.0.1:9742" target="_blank" rel="noreferrer">9742 · Бюро</a></div></div></li>
+      </ol>
+      <h2>Какой профиль выбрать</h2><dl class="profiles" id="profiles"></dl>
+      <p>Остановка через <kbd>Shift</kbd> + <kbd>F5</kbd>. Профили 01 и 03 используют одни порты и рабочие данные. Остановите один перед запуском другого. Не передавайте содержимое <code>.local</code> вместе с проектом.</p>
+      <p>Профиль 05 использует отдельные порты 9840–9842 и временную папку. При штатном завершении данные репетиции удаляются. После аварийного выключения проверьте <code>.local/rehearsal</code> по инструкции в docs/vscode.md.</p>
+     </section>
+     <section id="talk" hidden>
+       <div class="intro"><h1>Репетиция защиты</h1>
+       <p>Войдите как владелец кабинета. Верните исходные правила и подготовьте два свежих учебных аккаунта. Избегайте показа паролей и QR-кодов.</p></div>
+       <div id="timer"><span id="clock">0:00</span><span id="target">из 6:40</span><button id="toggle">Начать</button><button id="reset">Сбросить</button></div>
+       <div id="stages"></div>
+       <p class="muted">Если приостанавливали приём событий, обязательно возобновите его. Проверьте, что оба сайта снова на связи.</p>
+     </section>
+     <section id="results" hidden>
+      <div class="intro"><h1>Что показали испытания</h1><p>Все числа получены на синтетических данных. Участники разных опытов и этапов различаются. Сравнивайте варианты внутри каждой таблицы.</p></div>
+      <div class="presets" id="experiments" role="group" aria-label="Номер протокола"><button>01 · Один лес</button><button>02 · Вход и чтение</button></div>
+      <div id="findings"></div>
+      <h2>Почему модель оставили в наблюдении</h2>
+      <p>Второй протокол проверяли на отдельной выборке до итогового сравнения. Все четыре условия должны выполняться одновременно. Для лишних тревог учитывали верхнюю границу, для обнаружения нижнюю.</p>
+      <div id="admission"></div>
+      <p>Отдельные пороги модели равны 15 для входа и 70 для чтения. Решение о доступе в обычном режиме остаётся за правилами. В эксперименте с добровольцами вариант сравнения не должен влиять на предоставление доступа.</p>
+      <p><a id="protocol" target="_blank" rel="noreferrer">Открыть протокол на GitHub ↗</a></p>
+     </section>
+     <section id="quiz" hidden>
+        <div class="intro"><h1>Вопросы комиссии</h1><p>Попробуйте ответить вслух. Разверните вопрос, чтобы проверить себя и увидеть, где искать подтверждение.</p></div>
+        <div id="questions"></div>
+        <button class="primary" id="next-question">Выбрать другой вопрос</button>
+     </section>
+    </main>
+  </div>
+  <dialog id="fallback"><form method="dialog"><button>Закрыть</button></form>
+   <h2>Если анализатор не ответил</h2>
+   <p>При наличии действующих правил сайт использует пятую ячейку строки операции. Наблюдение не превращает резервный запрос кода в обычную отметку.</p>
+   <div id="reserves"></div>
+   <p>Без правил оба сайта оставляют доступным выход. Для остальных защищённых операций нужен действующий ответ или политика. При обязательном подтверждении и отсутствии подключённого аутентификатора действие запрещено.</p>
+  </dialog>
+  <dialog id="info"><form method="dialog"><button>Закрыть</button></form>
+   <h2>Практикум к ВКР № 224</h2>
+   <p>«Разработка системы анализа поведения пользователей при авторизации для выявления компрометации учётных записей».</p>
+   <p>Файл создаёт команда <code>python -S -m scripts.guide</code>. Примеры вычислены функциями evaluate и respond. Исходные фрагменты кода, ответы и таблицы сохранены внутри файла. Для перехода на GitHub понадобится интернет. Ссылки на редактор работают рядом с исходниками при установленном VS Code.</p>
+   <p>При показе разделяйте результаты эксперимента, вклад автора, использованные инструменты и открытые задачи. Набор добровольцев из этой страницы не производится.</p>
+   <details id="fonts"><summary>Лицензия шрифта IBM Plex Sans</summary><pre>@@FONT_LICENSE@@</pre></details>
+  </dialog>
+  <div id="paper"></div>
+  <script type="application/json" id="data">@@SOURCE@@</script>
+  <script>@@JS@@</script>
+</body></html>
