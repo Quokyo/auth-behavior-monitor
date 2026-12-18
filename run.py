@@ -118,6 +118,34 @@ def serve(role, stop):
         thread.join(timeout=3)
 
 
+def watch_parent(stop, source):
+    # A blocking read must not own sys.stdin or the CRT lock on descriptor 0.
+    # Libraries imported later by a request may inspect the original stream.
+    try:
+        with os.fdopen(os.dup(source), "rb", buffering=0) as pipe:
+            os.set_inheritable(pipe.fileno(), False)
+            while pipe.read(1):
+                pass
+    finally:
+        stop.set()
+
+
+def report_slow_experiment():
+    # CI runs an isolated synthetic example. Only publish code locations, never arguments.
+    for frame in sys._current_frames().values():
+        stack = []
+        active = False
+        while frame:
+            code = frame.f_code
+            if frame.f_globals.get("__name__") == "sentinel.research" and code.co_name == "start":
+                active = True
+            if len(stack) < 14:
+                stack.append(f"{Path(code.co_filename).name}:{frame.f_lineno}/{code.co_name}")
+            frame = frame.f_back
+        if active:
+            print("::warning title=Experiment in progress::" + " <- ".join(stack), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -140,15 +168,11 @@ def main():
     signal.signal(signal.SIGTERM, halt)
     signal.signal(signal.SIGINT, halt)
     if args.stdio:
-
-        def watch():
-            try:
-                while sys.stdin.buffer.read(1):
-                    pass
-            finally:
-                stop.set()
-
-        threading.Thread(target=watch, daemon=True).start()
+        threading.Thread(target=watch_parent, args=(stop, sys.stdin.fileno()), daemon=True).start()
+    if args.role == "console" and os.getenv("GITHUB_ACTIONS") == "true" and args.stdio:
+        check = threading.Timer(75, report_slow_experiment)
+        check.daemon = True
+        check.start()
     if args.role == "all":
         supervise(args, stop)
     else:

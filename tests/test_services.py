@@ -55,3 +55,33 @@ def test_process_separation(tmp_path):
         capture_output=True,
     )
     assert p.returncode != 0 and b"ImproperlyConfigured" in p.stderr
+
+
+def test_parent_pipe_uses_separate_descriptor(monkeypatch):
+    import threading
+
+    from run import watch_parent
+
+    ready, stop = threading.Event(), threading.Event()
+    reader, writer = os.pipe()
+    sharing = []
+    real = os.set_inheritable
+
+    def remember(fd, inheritable):
+        real(fd, inheritable)
+        sharing.append((fd == reader, os.get_inheritable(fd)))
+        ready.set()
+
+    monkeypatch.setattr(os, "set_inheritable", remember)
+    worker = threading.Thread(target=watch_parent, args=(stop, reader), daemon=True)
+    worker.start()
+    try:
+        assert ready.wait(3)
+        assert sharing == [(False, False)]
+        os.write(writer, b"still connected")
+        assert not stop.wait(0.1)
+    finally:
+        os.close(writer)
+        worker.join(4)
+        os.close(reader)
+    assert stop.is_set() and not worker.is_alive()

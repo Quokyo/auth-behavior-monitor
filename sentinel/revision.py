@@ -17,10 +17,15 @@ def revision():
         elif (root / ".git").exists():
             args = ["git", "-C", str(root)]
             value = subprocess.check_output(
-                [*args, "rev-parse", "HEAD"], stderr=subprocess.DEVNULL, text=True, timeout=3
+                [*args, "rev-parse", "HEAD"],
+                stdin=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=3,
             ).strip()
             diff = subprocess.check_output(
                 [*args, "status", "--porcelain", "--", "sentinel/lab"],
+                stdin=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=3,
             )

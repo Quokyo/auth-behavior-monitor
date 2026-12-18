@@ -2,6 +2,7 @@ name: Серверная проверка
 on:
   workflow_dispatch:
   push:
+    branches: ["**"]
     paths:
       - ".github/workflows/servers.yml"
       - ".dockerignore"
