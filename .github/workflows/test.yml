@@ -48,7 +48,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Подготовка отладчика Python
-        run: python -m pip install --no-deps --only-binary=:all: debugpy==1.8.20
+        run: |
+          python -m pip install --no-deps --only-binary=:all: debugpy==1.8.20
       - name: Пошаговый разбор, два запуска подряд и очистка временной репетиции
         run: python scripts/debug_check.py --scratch "${{ runner.temp }}"
       - if: runner.os == 'Linux'
