@@ -42,3 +42,7 @@ test-results/
 playwright-report/
 .local/
 state/
+src-tauri/binaries/
+src-tauri/gen/
+*.spec.tmp
+artifacts/

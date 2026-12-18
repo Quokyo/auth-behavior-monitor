@@ -1,0 +1,7 @@
+-r requirements.in
+ruff
+pytest
+pytest-django
+pytest-playwright
+pyinstaller
+pillow
