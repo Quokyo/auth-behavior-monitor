@@ -11,8 +11,10 @@ on:
       - "tests/test_deploy*.py"
       - "run.py"
       - "manage.py"
-      - "sentinel/settings.py"
-      - "sentinel/migrations/**"
+      - "sentinel/**"
+      - "web/**"
+      - "package*.json"
+      - "tsconfig.json"
       - "server.txt"
 permissions:
   contents: read
@@ -36,5 +38,5 @@ jobs:
       - name: Собрать сервер из текущего коммита
         run: |
           docker build --file deploy/Dockerfile --build-arg REVISION="$(git rev-parse HEAD)" --tag local/abm:ci .
-      - name: Проверить HTTPS, три базы, два узла, резервные копии и отказ анализатора
+      - name: Проверить два узла, HTTPS, отказ анализатора, согласие, удаление и восстановление
         run: python scripts/deploy_check.py

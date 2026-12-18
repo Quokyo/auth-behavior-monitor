@@ -11,15 +11,16 @@ import time
 from pathlib import Path
 
 if __package__:
-    from . import deploy, deploy_backup
+    from . import deploy, deploy_backup, deploy_pilot
 else:
     import deploy_backup
+    import deploy_pilot
 
     import deploy
 
 IMAGE = "local/abm:ci"
 CLIENT = "172.29.246.220"
-DOMAINS = {s: s + ".ci.test" for s in deploy.ROLES}
+DOMAINS = deploy_pilot.DOMAINS
 
 
 def run(*args, stdin="", capture=False, check=True):
@@ -139,9 +140,7 @@ assert not any(recorded(s) for s in ("192.0.2.1", "192.0.2.3", "192.0.2.4"))
 """
 
 
-def probe(root, auth=None):
-    roles = deploy.ROLES if auth else deploy.NODES["sites"]
-    urls = {r: "https://" + DOMAINS[r] for r in roles}
+def https_probe(root, script, job):
     run(
         "docker",
         "run",
@@ -158,13 +157,21 @@ def probe(root, auth=None):
         "-v",
         f"{root}/analysis/ci-root.crt:/ci-root.crt:ro",
         "-v",
-        f"{deploy.REPO}/deploy/probe.py:/probe.py:ro",
+        f"{deploy.REPO / script}:/probe.py:ro",
+        "-e",
+        "ABM_CI_ISOLATED=1",
         "-e",
         "SSL_CERT_FILE=/ci-root.crt",
         IMAGE,
         "/probe.py",
-        stdin=json.dumps({"urls": urls, **(auth or {})}),
+        stdin=json.dumps(job),
     )
+
+
+def probe(root, auth=None):
+    roles = deploy.ROLES if auth else deploy.NODES["sites"]
+    urls = {r: "https://" + DOMAINS[r] for r in roles}
+    https_probe(root, "deploy/probe.py", {"urls": urls, **(auth or {})})
 
 
 def compose(root, node, *args, **kwargs):
@@ -261,6 +268,116 @@ for op, row in policy["rules"]["matrix"].items():
     heartbeat(root)
 
 
+def check_pilot_config(root, end=0):
+    """Refuse any non-CI bundle or restored database before opening the study."""
+    expected = {
+        "ABM_PUBLIC": "1",
+        "ABM_PILOT_OPEN": "1" if end else "0",
+        "ABM_CONTACT": deploy_pilot.CONTACT if end else "",
+        "ABM_PILOT_END": str(end),
+        "PGDATABASE": "abm",
+        "PGHOST": "/var/run/postgresql",
+        **{f"ABM_{s.upper()}_URL": "https://" + DOMAINS[s] for s in deploy.ROLES},
+    }
+    for node, roles in deploy.NODES.items():
+        config = json.loads((root / node / "compose.yaml").read_text("utf8"))
+        services = config["services"]
+        private = config["networks"].get("lab") == {"external": True, "name": deploy.EDGE}
+        if not private or any(service.get("ports") for service in services.values()):
+            raise ValueError("An isolated Compose bundle is required")
+        for role in roles:
+            env = services[role]["environment"]
+            if (
+                services[role]["image"] != IMAGE
+                or services["db-" + role].get("network_mode") != "none"
+                or env.get("ABM_ROLE") != role
+                or any(env.get(key) != value for key, value in expected.items())
+            ):
+                raise ValueError("Unexpected service profile or database")
+
+
+def apply_pilot(root, node):
+    compose(
+        root,
+        node,
+        "up",
+        "-d",
+        "--wait",
+        "--wait-timeout",
+        "120",
+        "--no-deps",
+        "--force-recreate",
+        *deploy.NODES[node],
+    )
+
+
+def pilot_probe(root, phase, end=0, auth=None):
+    print("Checking private HTTPS participation", phase, flush=True)
+    job = {"phase": phase, "end": end}
+    if phase == "trial":
+        job.update(auth)
+    https_probe(root, "scripts/deploy_pilot.py", job)
+
+
+CONFIRM_CLOSE = """
+from django.conf import settings
+from django.utils import timezone
+from sentinel.models import Setting
+from sentinel.pilot.lifecycle import GATE, LEASE
+assert settings.PILOT_OPEN and settings.PILOT_END > timezone.now().timestamp()
+state = Setting.objects.get(pk=GATE)
+assert state.data == {'open': False, 'end': 0}
+assert 0 <= (timezone.now() - state.updated).total_seconds() < LEASE
+"""
+
+CHECK_REMOVAL = """
+from django.conf import settings
+from django.contrib.auth.models import User
+from sentinel.models import (
+    Access, Delivery, Document, Event, Intent, PilotEnrollment, PilotEntry, PilotInvitation,
+    PilotLabel, PilotRemoval, Profile, Purchase, Termination, Trail
+)
+for table in (Delivery, Event, Intent, PilotEntry, PilotEnrollment, PilotRemoval,
+              PilotInvitation, PilotLabel, Termination):
+    assert not table.objects.exists(), table.__name__
+if settings.ROLE != "console":
+    for table in (Access, Document, Profile, Purchase, Trail, User):
+        assert not table.objects.exists(), table.__name__
+"""
+
+
+def pilot_round(root, auth, fresh_after):
+    # This runs exactly once, before the backup exercise. A Compose restart alone
+    # would keep the old environment. Only recreate services on the affected node.
+    check_pilot_config(root)
+    pilot_probe(root, "closed")
+    end = int(time.time()) + 900
+    try:
+        deploy.pilot(root, deploy_pilot.CONTACT, end)
+        check_pilot_config(root, end)
+        apply_pilot(root, "analysis")
+        pilot_probe(root, "opening", end)
+        apply_pilot(root, "sites")
+        heartbeat(root)
+        time.sleep(max(0, fresh_after - time.monotonic()))
+        pilot_probe(root, "trial", end, auth)
+        for role in deploy.ROLES:
+            shell(root, CHECK_REMOVAL, role)
+    finally:
+        # On failure main tears down both disposable projects and their volumes.
+        deploy.pilot(root)
+    check_pilot_config(root)
+    apply_pilot(root, "analysis")
+    heartbeat(root)
+    pilot_probe(root, "closing", end)
+    for role in deploy.NODES["sites"]:
+        # Prove a new signed close was received, not just a timeout of the old lease.
+        shell(root, CONFIRM_CLOSE, role)
+    apply_pilot(root, "sites")
+    heartbeat(root)
+    pilot_probe(root, "closed")
+
+
 # This fixture stays on the disposable CI runner. No user passwords, tokens or
 # identifiers are written to the console. App processes are stopped during the dump.
 RESTORE_IMPORTS = """
@@ -330,6 +447,7 @@ Setting.objects.create(name='purged:'+'a'*64)
 CHECK_RESTORE = (
     RESTORE_IMPORTS
     + """
+assert settings.PUBLIC and not settings.PILOT_OPEN and settings.PILOT_END == 0 and not settings.CONTACT
 assert not User.objects.filter(username='study').exists()
 regular = User.objects.get(username='ordinary')
 assert Document.objects.get().author == regular
@@ -480,9 +598,11 @@ def exercise(root):
     auth = credentials()
     shell(root, setup(auth))
     probe(root, auth)
+    fresh_after = time.monotonic() + 31
     shell(root, forwarded(CLIENT))
     rotation(root)
     outage(root)
+    pilot_round(root, auth, fresh_after)
     round_trip(root, auth)
     print("Server checks passed", flush=True)
 
