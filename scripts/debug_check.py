@@ -1,4 +1,6 @@
-"""Verify VS Code profiles 01, 02 and 05 over DAP, without opening VS Code or a browser.
+"""Verify VS Code profiles over DAP, without opening VS Code or a browser.
+
+Default: 01, 02 and 05. Use --extra for 03 and 04 only, or --all for all five.
 
 Reuse a copy of the project's prepared dependencies where available. Pass --adapter with the path to
 the Python Debugger extension's bundled/libs/debugpy/adapter directory, or install
@@ -18,7 +20,9 @@ import sys
 import tempfile
 import threading
 import time
-from http.client import HTTPConnection
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager, suppress
+from http.client import HTTPConnection, HTTPException
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -44,6 +48,7 @@ def workspace(directory):
         "scripts/studio.mjs",
         "scripts/studio.py",
         "scripts/lesson.py",
+        "scripts/experiment.py",
         "run.py",
         "dev.txt",
         "package.json",
@@ -121,19 +126,52 @@ def prepare(directory, profile, env):
     windows = launch.pop("windows", {})
     if os.name == "nt":
         launch.update(windows)
-    module = {"01": "scripts.studio", "02": "scripts.lesson", "05": "scripts.studio"}[profile]
+    module = {"02": "scripts.lesson", "04": "scripts.experiment"}.get(profile, "scripts.studio")
+    args = {"04": ["--seed", "224"], "05": ["--pilot-demo"]}.get(profile, [])
+    python = directory / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     subdir = ".local/rehearsal" if profile == "05" else ".local/studio/data"
     require(
         launch["type"] == "debugpy"
         and launch["request"] == "launch"
         and launch["module"] == module
-        and launch["console"] == "internalConsole"
+        and launch["console"] == ("integratedTerminal" if profile == "03" else "internalConsole")
+        and launch["subProcess"] is (profile == "03")
         and launch["cwd"] == str(directory)
-        and Path(launch["python"]).is_relative_to(directory / ".venv")
+        and Path(launch["python"]) == python
         and Path(launch["env"]["ABM_HOME"]) == directory / subdir
-        and launch.get("args", []) == (["--pilot-demo"] if profile == "05" else []),
+        and launch.get("args", []) == args,
         "Unexpected launch configuration",
     )
+    if profile in {"03", "04"}:
+        require(
+            set(launch)
+            <= {
+                "name",
+                "type",
+                "request",
+                "module",
+                "python",
+                "cwd",
+                "env",
+                "preLaunchTask",
+                "justMyCode",
+                "subProcess",
+                "console",
+                "internalConsoleOptions",
+                "args",
+            }
+            and launch["justMyCode"] is True
+            and launch["env"]
+            == {
+                "PYTHONUTF8": "1",
+                "PYTHONNOUSERSITE": "1",
+                "ABM_PUBLIC": "0",
+                "ABM_HOME": str(directory) + "/.local/studio/data",
+                "OPENBLAS_NUM_THREADS": "1",
+                "OMP_NUM_THREADS": "1",
+            },
+            "Unexpected debugger options",
+        )
     (task,) = [
         item for item in config("tasks.json", "tasks") if item["label"] == launch["preLaunchTask"]
     ]
@@ -158,30 +196,76 @@ def prepare(directory, profile, env):
     return launch
 
 
-class Adapter:
-    """One local stdio connection. Never print protocol packets or debuggee output."""
+def terminal_command(request, directory, launcher, sockets):
+    """Accept only the local adapter's exact launcher request for profile 03."""
+    args = request.get("args")
+    require(
+        request.get("kind") == "integrated"
+        and request.get("cwd") == str(directory)
+        and not request.get("argsCanBeInterpretedByShell")
+        and request.get("env", {}) == {}
+        and isinstance(args, list)
+        and len(args) == 6,
+        "Unexpected terminal request",
+    )
+    python = directory / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    ports = {str(s["port"]) for s in sockets if s["host"] == HOST and s["internal"] is True}
+    port = args[2]
+    require(
+        isinstance(port, str) and port in ports and port.isdecimal() and 1024 <= int(port) <= 65535,
+        "Unexpected launcher port",
+    )
+    # The extension may report its launcher via adapter/../../debugpy/launcher.
+    # Compare that spelling lexically, then run only our own canonical path.
+    command = [str(python), str(launcher), port, "--", "-m", "scripts.studio"]
+    require(
+        args[0] == command[0]
+        and isinstance(args[1], str)
+        and os.path.normpath(args[1]) == command[1]
+        and args[3:] == command[3:]
+        and python.is_file()
+        and (launcher / "__main__.py").is_file(),
+        "Unexpected launcher executable or arguments",
+    )
+    return command
 
-    def __init__(self, directory, env, adapter):
+
+class Adapter:
+    """Root stdio or child DAP channel. Never print packets or debuggee output."""
+
+    def __init__(self, directory, env, adapter, *, connection=None):
         self.directory = directory
+        self.env = env
+        self.adapter = adapter
+        self.connection = connection
+        self.terminal = None
+        self.sockets = []
+        self.allow_terminal = False
+        self.experiment_output = None
         self.seq = 0
         self.inbox = queue.Queue()
         self.pending = []
         self.ready_pattern = None
         self.tail = ""
-        command = [sys.executable, "-B"]
-        command.extend([str(adapter)] if adapter else ["-m", "debugpy.adapter"])
-        self.process = subprocess.Popen(
-            command,
-            cwd=directory,
-            env=env,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
+        if connection is None:
+            command = [sys.executable, "-B"]
+            command.extend([str(adapter)] if adapter else ["-m", "debugpy.adapter"])
+            self.process = subprocess.Popen(
+                command,
+                cwd=directory,
+                env=env,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+            self.reader, self.writer = self.process.stdout, self.process.stdin
+        else:
+            connection.settimeout(None)
+            self.reader, self.writer = connection.makefile("rb"), connection.makefile("wb")
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
-        stream = self.process.stdout
+        stream = self.reader
         try:
             while True:
                 length = 0
@@ -194,13 +278,22 @@ class Adapter:
                     return
                 message = json.loads(stream.read(length))
                 name = message.get("event")
-                if name == "output" and self.ready_pattern:
+                if name == "debugpySockets":
+                    self.sockets = message["body"]["sockets"]
+                elif name == "output" and self.experiment_output is not None:
+                    if message["body"].get("category") == "stdout":
+                        self.experiment_output += message["body"].get("output", "")
+                        if len(self.experiment_output) > 2_000_000:
+                            return
+                elif name == "output" and self.ready_pattern:
                     self.tail = (self.tail + message["body"].get("output", ""))[-512:]
                     if match := self.ready_pattern.search(self.tail):
                         self.inbox.put({"event": "serverReady", "body": {"url": match.group(1)}})
                         self.ready_pattern = None
                         self.tail = ""
-                elif message["type"] == "response" or name in {
+                elif message["type"] in {"request", "response"} or name in {
+                    "debugpyAttach",
+                    "process",
                     "initialized",
                     "stopped",
                     "exited",
@@ -212,14 +305,41 @@ class Adapter:
         finally:
             self.inbox.put(None)
 
-    def send(self, command, **arguments):
+    def write(self, **packet):
         self.seq += 1
-        data = json.dumps(
-            {"seq": self.seq, "type": "request", "command": command, "arguments": arguments}
-        ).encode()
-        self.process.stdin.write(f"Content-Length: {len(data)}\r\n\r\n".encode() + data)
-        self.process.stdin.flush()
+        data = json.dumps({"seq": self.seq, **packet}).encode()
+        self.writer.write(f"Content-Length: {len(data)}\r\n\r\n".encode() + data)
+        self.writer.flush()
         return self.seq
+
+    def send(self, command, **arguments):
+        return self.write(type="request", command=command, arguments=arguments)
+
+    def start_terminal(self, packet):
+        require(
+            self.allow_terminal and self.terminal is None and packet["command"] == "runInTerminal",
+            "Unexpected reverse DAP request",
+        )
+        adapter = self.adapter or Path(find_spec("debugpy").origin).parent / "adapter"
+        command = terminal_command(
+            packet["arguments"], self.directory, adapter.parent / "launcher", self.sockets
+        )
+        self.terminal = subprocess.Popen(
+            command,
+            cwd=self.directory,
+            env=self.env,
+            shell=False,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.write(
+            type="response",
+            command="runInTerminal",
+            request_seq=packet["seq"],
+            success=True,
+            body={"processId": self.terminal.pid},
+        )
 
     def wait(self, key, value, timeout=30):
         deadline = time.monotonic() + timeout
@@ -232,6 +352,9 @@ class Adapter:
             except queue.Empty:
                 raise CheckError(f"Timeout waiting for {key} {value}") from None
             require(packet is not None, f"Adapter ended before {key} {value}")
+            if packet.get("type") == "request":
+                self.start_terminal(packet)
+                continue
             if value == "serverReady" and packet.get("event") in {"exited", "terminated"}:
                 raise CheckError("Studio exited before serverReadyAction")
             require(packet.get("success", True), f"DAP request {packet.get('command')} failed")
@@ -241,6 +364,9 @@ class Adapter:
         return self.wait("request_seq", self.send(command, **arguments))
 
     def launch(self, configuration, source=None, line=None):
+        self.allow_terminal = (
+            self.connection is None and configuration.get("console") == "integratedTerminal"
+        )
         self.call(
             "initialize",
             clientID="abm-check",
@@ -249,17 +375,18 @@ class Adapter:
             linesStartAt1=True,
             columnsStartAt1=True,
             supportsVariableType=True,
+            supportsRunInTerminalRequest=self.allow_terminal,
         )
         if "serverReadyAction" in configuration:
             self.ready_pattern = re.compile(configuration["serverReadyAction"]["pattern"])
-        request = self.send("launch", **configuration)
+        request = self.send("attach" if self.connection else "launch", **configuration)
         self.wait("event", "initialized")
         if source:
             result = self.call(
                 "setBreakpoints", source={"path": str(source)}, breakpoints=[{"line": line}]
             )
             (bp,) = result["breakpoints"]
-            require(bp["verified"] and bp["line"] == line, "Lesson breakpoint was not verified")
+            require(bp["verified"] and bp["line"] == line, "Breakpoint was not verified")
         self.call("configurationDone")
         self.wait("request_seq", request)
 
@@ -276,13 +403,72 @@ class Adapter:
     def disconnect(self):
         self.call("disconnect", restart=False, terminateDebuggee=True)
 
-    def close(self):
-        self.process.stdin.close()
+    @contextmanager
+    def child(self, source=None, line=None):
+        info = self.wait("event", "debugpyAttach")
+        pid = info["subProcessId"]
+        if self.connection is not None:
+            # Nested children reuse the same client listener as their supervisor.
+            host, port = self.connection.getpeername()
+            require(host == HOST, "Unexpected child DAP host")
+        else:
+            (port,) = [
+                s["port"] for s in self.sockets if s["host"] == HOST and s["internal"] is False
+            ]
+        endpoint = {"host": HOST, "port": port}
+        require(
+            info["request"] == "attach"
+            and info["connect"] == endpoint
+            and type(pid) is int
+            and pid > 0
+            and type(port) is int
+            and 1024 <= port <= 65535,
+            "Unexpected child DAP endpoint",
+        )
+        # Use the same adapter and the announced subprocess. Never attach by arbitrary processId.
+        connection = socket.create_connection((HOST, port), timeout=5)
+        child = Adapter(self.directory, self.env, self.adapter, connection=connection)
         try:
-            self.process.wait(timeout=12)
-        except subprocess.TimeoutExpired:
-            self.process.terminate()
-            self.process.wait(timeout=5)
+            child.launch(
+                {
+                    "type": "debugpy",
+                    "subProcessId": pid,
+                    "connect": endpoint,
+                    "justMyCode": True,
+                    "subProcess": True,
+                },
+                source,
+                line,
+            )
+            require(
+                child.wait("event", "process")["systemProcessId"] == pid,
+                "Unexpected child identity",
+            )
+            try:
+                yield child
+            finally:
+                child.call("disconnect", restart=False, terminateDebuggee=False)
+        finally:
+            child.close()
+
+    def close(self):
+        if self.connection is not None:
+            with suppress(OSError):
+                self.connection.shutdown(socket.SHUT_RDWR)
+            self.writer.close()
+            self.reader.close()
+            self.connection.close()
+            return
+        self.writer.close()
+        for process in (self.process, self.terminal):
+            if process is None:
+                continue
+            try:
+                process.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                process.terminate()
+                process.wait(timeout=5)
+        self.reader.close()
 
 
 def lesson(dap, configuration):
@@ -391,10 +577,7 @@ def studio(dap, configuration):
             require(len(list(home.glob("trial-*/*.sqlite3"))) == 3, "Missing disposable databases")
     finally:
         dap.disconnect()
-    end = time.monotonic() + 25
-    while not ports_free(base) and time.monotonic() < end:
-        time.sleep(0.2)
-    require(ports_free(base), "Ports were not released after disconnect")
+    released(base)
     if demo:
         tasks = json.loads((dap.directory / ".vscode/tasks.json").read_text("utf8"))["tasks"]
         (task,) = [t for t in tasks if t["label"] == configuration["postDebugTask"]]
@@ -419,10 +602,108 @@ def studio(dap, configuration):
     return markers.pop()
 
 
+def released(base):
+    end = time.monotonic() + 25
+    while not ports_free(base) and time.monotonic() < end:
+        time.sleep(0.2)
+    require(ports_free(base), "Ports were not released after disconnect")
+
+
+def request_json(port, path, timeout):
+    connection = HTTPConnection(HOST, port, timeout=timeout)
+    try:
+        connection.request("GET", path)
+        response = connection.getresponse()
+        require(response.status == 200, "Unexpected child HTTP response")
+        return json.loads(response.read())
+    finally:
+        connection.close()
+
+
+def debug_services(dap, configuration):
+    base = 9740
+    require(ports_free(base), "Ports 9740-9742 are busy")
+    source = dap.directory / "sentinel/views.py"
+    tree = ast.parse(source.read_text("utf-8"))
+    (line,) = [
+        n.lineno
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign)
+        and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id == "info"
+    ]
+    dap.launch(configuration)
+    try:
+        require(dap.terminal is not None, "Missing integrated terminal launcher")
+        with ExitStack() as stack:
+            supervisor = stack.enter_context(dap.child())
+            services = [stack.enter_context(supervisor.child(source, line)) for _ in ROLES]
+            deadline = time.monotonic() + 55
+            for i, role in enumerate(ROLES):
+                while True:
+                    try:
+                        health = request_json(base + i, "/health", 2)
+                        break
+                    except OSError, HTTPException:
+                        require(time.monotonic() < deadline, "Service did not start")
+                        time.sleep(0.2)
+                if i == 0:
+                    marker = health["run"]
+                require(
+                    marker and health == {"service": role, "ok": True, "run": marker},
+                    "Unrelated local service",
+                )
+            # Pause once in each real HTTP handler, then let all three requests finish.
+            with ThreadPoolExecutor(max_workers=3) as executor:
+                responses = [
+                    executor.submit(request_json, base + i, "/api/state", 45) for i in range(3)
+                ]
+                for service in services:
+                    tid, frame = service.frame(source, "breakpoint")
+                    require(
+                        frame["name"] == "api" and frame["line"] == line, "Wrong child breakpoint"
+                    )
+                    service.call("continue", threadId=tid)
+                for role, response in zip(ROLES, responses, strict=True):
+                    data = response.result()
+                    require(data["service"] == role and data["remote"] is False, "Wrong local role")
+    finally:
+        try:
+            dap.disconnect()
+        finally:
+            released(base)
+    print(
+        f"PASS 03: supervisor, three child breakpoints at sentinel/views.py:{line}, "
+        "GET /api/state, disconnect, ports 9740-9742 free",
+        flush=True,
+    )
+
+
+def experiment(dap, configuration):
+    dap.experiment_output = ""
+    dap.launch(configuration)
+    require(dap.wait("event", "exited", 240)["exitCode"] == 0, "Experiment failed")
+    dap.disconnect()
+    result = json.loads(dap.experiment_output)
+    require(
+        result["protocol"] == 1
+        and result["seed"] == 224
+        and result["recounted"] is True
+        and result["splits"]["test"]["events"] == 7440,
+        "Wrong synthetic experiment",
+    )
+    print("PASS 04: protocol 1, seed 224, 7440 test events, independent recount", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adapter", type=Path, help="Path to debugpy/adapter from Python Debugger")
     parser.add_argument("--scratch", type=Path, help="Parent for a temporary test workspace")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--extra", action="store_true", help="Run only profiles 03 and 04")
+    selection.add_argument(
+        "--all", action="store_true", help="Run all five profiles using one copy"
+    )
     args = parser.parse_args()
     if args.adapter:
         args.adapter = args.adapter.resolve()
@@ -433,7 +714,11 @@ def main():
         directory = Path(name).resolve()
         env = workspace(directory)
         runs = set()
-        for profile, check in (("02", lesson), ("01", studio), ("01", studio), ("05", studio)):
+        checks = (("02", lesson), ("01", studio), ("01", studio), ("05", studio))
+        if args.extra or args.all:
+            extra = (("04", experiment), ("03", debug_services))
+            checks = extra if args.extra else checks + extra
+        for profile, check in checks:
             launch = prepare(directory, profile, env)
             dap = Adapter(directory, env, args.adapter)
             try:
@@ -442,6 +727,8 @@ def main():
                     runs.add(marker)
             finally:
                 dap.close()
+        if args.extra:
+            return
         require(len(runs) == 3, "F5 did not start a fresh service group")
         print("PASS: consecutive F5 launches used distinct service groups")
 
@@ -453,6 +740,7 @@ if __name__ == "__main__":
         sys.exit(str(error))
     except (
         OSError,
+        HTTPException,
         ValueError,
         KeyError,
         IndexError,

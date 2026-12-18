@@ -50,8 +50,8 @@ jobs:
       - name: Подготовка отладчика Python
         run: |
           python -m pip install --no-deps --only-binary=:all: debugpy==1.8.20
-      - name: Пошаговый разбор, два запуска подряд и очистка временной репетиции
-        run: python scripts/debug_check.py --scratch "${{ runner.temp }}"
+      - name: Пять профилей VS Code, остановка дочерних служб и очистка репетиции
+        run: python scripts/debug_check.py --all --scratch "${{ runner.temp }}"
       - if: runner.os == 'Linux'
         run: |
           python -m playwright install --with-deps chromium
