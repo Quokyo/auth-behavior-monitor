@@ -63,6 +63,10 @@ def api(request, action):
         identity.session(request, False)
         if action == "state" and request.method == "GET":
             info = identity.describe(request)
+            if settings.ROLE != "console":
+                from .bridge import cached
+
+                info["policy"] = (cached() or {}).get("version")
             info["scenario"] = request.session.get("scenario", "")
             return JsonResponse(info)
         if action == "events" and request.method == "GET":

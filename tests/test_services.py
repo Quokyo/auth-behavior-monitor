@@ -13,7 +13,7 @@ def test_request_boundary():
     host = settings.ORIGINS["console"].split("//")[1]
     client = Client(HTTP_HOST=host)
     response = client.get("/health")
-    assert response.json() == {"service": "console", "ok": True}
+    assert response.json() == {"service": "console", "ok": True, "run": ""}
     assert response["Cache-Control"] == "no-store"
     assert response["X-Frame-Options"] == "DENY"
     assert client.post("/health", data={}).status_code == 415
