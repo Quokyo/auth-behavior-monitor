@@ -42,6 +42,11 @@ def raw_score(artifact, features):
 
 def predict(artifact, observation, history, previous=None):
     """No learning on the request path. Inputs use site-local addresses and integer UTC hours."""
+    from .v2.scoring import FORMAT as CASCADE_FORMAT
+    from .v2.scoring import predict as cascade_predict
+
+    if artifact["format"] == CASCADE_FORMAT:
+        return cascade_predict(artifact, observation, history, previous)
     if artifact["format"] != FORMAT:
         raise ValueError("Неизвестный формат модели")
     event, known, prior = temporal(observation, history, previous)

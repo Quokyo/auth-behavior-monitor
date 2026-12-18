@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sentinel.lab import run  # noqa: E402
+from sentinel.lab import run, run_v2  # noqa: E402
 
 
 def git_revision():
@@ -36,8 +36,11 @@ def git_revision():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Сравнить правило нового IP с четырьмя моделями")
-    parser.add_argument("--seed", type=int, default=224)
+    parser = argparse.ArgumentParser(description="Провести зарегистрированный синтетический опыт")
+    parser.add_argument("--protocol", type=int, choices=(1, 2), default=1)
+    parser.add_argument(
+        "--seed", type=int, help="По умолчанию 224 для первого, 8601 для второго опыта"
+    )
     parser.add_argument("--revision", help="Идентификатор сборки при запуске вне рабочей копии Git")
     parser.add_argument("--output", type=Path, help="Новый файл JSON с отчётом и журналом")
     parser.add_argument("--model", type=Path, help="Отдельный новый файл JSON с моделью")
@@ -45,9 +48,14 @@ def main():
     outputs = [p for p in (args.output, args.model) if p]
     if len({p.resolve() for p in outputs}) != len(outputs) or any(p.exists() for p in outputs):
         parser.error("Нужны разные имена новых файлов")
+    if args.seed is None:
+        args.seed = 8601 if args.protocol == 2 else 224
     if not 0 <= args.seed <= 2**31 - 1:
         parser.error("Зерно должно быть от 0 до 2147483647")
-    result, artifact, rows = run(args.seed, args.revision or git_revision())
+    if args.revision and len(args.revision) > 128:
+        parser.error("Идентификатор версии кода длиннее 128 символов")
+    experiment = run_v2 if args.protocol == 2 else run
+    result, artifact, rows = experiment(args.seed, args.revision or git_revision())
     for path, contents in ((args.output, {"result": result, "rows": rows}), (args.model, artifact)):
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)

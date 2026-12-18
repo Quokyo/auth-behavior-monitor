@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sentinel.lab.audit import verify  # noqa: E402
+from sentinel.lab.v2.audit import verify as verify_v2  # noqa: E402
 
 
 def strict_file(path):
@@ -33,7 +34,8 @@ def main():
         result = data["result"]
         rows = data["rows"]
         artifact = strict_file(args.model) if args.model else data.get("artifact")
-        verify(result, rows, artifact)
+        check = verify_v2 if result["protocol"] == 2 else verify
+        check(result, rows, artifact)
     except (
         KeyError,
         AttributeError,

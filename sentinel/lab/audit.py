@@ -115,11 +115,11 @@ def interval(rows, seed):
     }
 
 
-def verify_test_input(rows, expected):
+def verify_test_input(rows, expected, size=240, static=True):
     by_user = defaultdict(list)
     for r in rows:
         by_user[r["subject"]].append(r)
-    require(len(by_user) == 240, "Ожидалось 240 аккаунтов")
+    require(len(by_user) == size, f"Ожидалось {size} аккаунтов")
     pairs = defaultdict(list)
     reconstructed = []
     for subject, batch in by_user.items():
@@ -150,7 +150,10 @@ def verify_test_input(rows, expected):
                 known.update(pending)
                 pending = []
             require(r["A"] is (login and obs["ip"] not in known), "Правило A")
-            require(r["A_static"] is (login and obs["ip"] not in original), "Статичное правило A")
+            if static:
+                require(
+                    r["A_static"] is (login and obs["ip"] not in original), "Статичное правило A"
+                )
             if r["confirmed"]:
                 pending.append(obs["ip"])
             episodes[r["sid"]].append((r["op"], r["truth"]))
@@ -174,7 +177,7 @@ def verify_test_input(rows, expected):
                 "confirmed": [row["confirmed"] for row in batch],
             }
         )
-    require(len(pairs) == 120, "Нарушено число пар")
+    require(len(pairs) == size // 2, "Нарушено число пар")
     for pair in pairs.values():
         require(
             len(pair) == 2 and pair[0][0] == pair[1][0] and {p[1] for p in pair} == {"A", "B"},

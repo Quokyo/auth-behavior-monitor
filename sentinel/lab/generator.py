@@ -163,26 +163,30 @@ def episode(subject, p, start, index, kind, rng):
 
 def accounts(seed: int, split: str):
     """Counterbalanced pairs. Members draw their own behaviours and visit order."""
-    start, pairs = SPLITS[split]
+    return cohort(seed, split, *SPLITS[split], stream, "")
+
+
+def cohort(seed, split, start, pairs, make_rng, prefix):
+    """Reuse the distributions while separating protocol namespaces and dates."""
     for site, mode, stage in STRATA:
         for index in range(pairs):
-            pair = token(f"{seed}/{split}/{site}/{mode}/{stage}/{index}")
+            pair = token(f"{prefix}{seed}/{split}/{site}/{mode}/{stage}/{index}")
             arms = list("AB")
-            stream(seed, "assignment", split, pair).shuffle(arms)
+            make_rng(seed, "assignment", split, pair).shuffle(arms)
             for position, arm in enumerate(arms):
                 subject = token(f"user/{pair}/{position}")
-                p = pattern(mode, stream(seed, split, subject, "preferences"))
+                p = pattern(mode, make_rng(seed, split, subject, "preferences"))
                 initial = (
-                    initial_profile(subject, p, start, stream(seed, split, subject, "history"))
+                    initial_profile(subject, p, start, make_rng(seed, split, subject, "history"))
                     if stage == "warm"
                     else []
                 )
                 kinds = list(PLAN)
-                stream(seed, split, subject, "order").shuffle(kinds)
-                proof = stream(seed, split, subject, "confirmation")
+                make_rng(seed, split, subject, "order").shuffle(kinds)
+                proof = make_rng(seed, split, subject, "confirmation")
                 rows, labels, confirmed = [], [], []
                 for i, kind in enumerate(kinds):
-                    rng = stream(seed, split, subject, str(i))
+                    rng = make_rng(seed, split, subject, str(i))
                     for row, truth in episode(subject, p, start, i, kind, rng):
                         rows.append(row)
                         labels.append(truth)
