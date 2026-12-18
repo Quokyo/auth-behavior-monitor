@@ -7,6 +7,7 @@ import re
 import secrets
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -18,14 +19,49 @@ ROLES = ("console", "shop", "office")
 BASE = 9740
 DEMO_BASE = 9840
 HOST = "127.0.0.1"
+DATA_FILES = (
+    {f"{role}.sqlite3{suffix}" for role in ROLES for suffix in ("", "-journal", "-wal", "-shm")}
+    | {role + "_secret.secret" for role in ROLES}
+    | {"shop_key.secret", "office_key.secret"}
+)
+
+
+def plain_directory(path, *, create=False):
+    try:
+        if path.is_symlink() or path.is_junction():
+            return False
+        if create:
+            path.mkdir(mode=0o700, exist_ok=True)
+        return path.is_dir() and path.resolve(strict=True) == path
+    except OSError:
+        return False
+
+
+def single_file(path, *, optional=False):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return optional
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+
+
+def storage(demo, *, create=False):
+    # Check each component before creating its child, even for an in-project redirect.
+    directory = ROOT.resolve()
+    for part in (".local", "rehearsal") if demo else (".local", "studio", "data"):
+        directory /= part
+        if not plain_directory(directory, create=create):
+            raise SystemExit("Проверьте каталоги .local проекта. Ссылки не допускаются.")
+    return directory
 
 
 def prepare(*, demo=False):
     base = DEMO_BASE if demo else BASE
-    directory = ROOT / ".local" / ("rehearsal" if demo else "studio/data")
-    if not directory.resolve().is_relative_to(ROOT.resolve()):
-        raise SystemExit("Хранилище демонстрации должно остаться в .local проекта")
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory = storage(demo, create=True)
+    if not demo and not all(single_file(directory / name, optional=True) for name in DATA_FILES):
+        raise SystemExit("Для баз и ключей в .local нужны обычные файлы без ссылок.")
     if not (ROOT / "dist" / "index.html").exists():
         raise SystemExit("Выполните npm run setup в корне проекта")
     for port in range(base, base + len(ROLES)):
@@ -61,23 +97,21 @@ def ready(port, role, marker):
 
 def discard_trials(parent):
     """Remove only isolated trial directories left by this project's debugger."""
-    if parent.resolve() != ROOT.resolve() / ".local/rehearsal":
+    if parent != storage(True):
         raise SystemExit("Некорректный путь к временным базам")
-    allowed = (
-        {f"{role}.sqlite3{suffix}" for role in ROLES for suffix in ("", "-journal", "-wal", "-shm")}
-        | {role + "_secret.secret" for role in ROLES}
-        | {"shop_key.secret", "office_key.secret", ".trial"}
-    )
+    allowed = DATA_FILES | {".trial"}
     for trial in parent.iterdir():
-        if not re.fullmatch("trial-[0-9a-f]{32}", trial.name) or not trial.is_dir():
-            continue
-        if trial.is_symlink() or trial.is_junction():
+        if not re.fullmatch("trial-[0-9a-f]{32}", trial.name) or not plain_directory(trial):
             continue
         tag = trial / ".trial"
         files = list(trial.iterdir())
-        if not all(p.name in allowed and not p.is_symlink() and p.is_file() for p in files):
+        if not all(p.name in allowed and single_file(p) for p in files):
             continue
-        if tag in files and tag.read_bytes() == trial.name.encode("ascii"):
+        if (
+            tag in files
+            and tag.stat().st_size == len(trial.name)
+            and tag.read_bytes() == trial.name.encode("ascii")
+        ):
             for p in files:
                 if p != tag:
                     p.unlink()
@@ -99,8 +133,14 @@ def main():
     if options.pilot_demo:
         parent = prepare(demo=True)
         directory = parent / ("trial-" + secrets.token_hex(16))
-        directory.mkdir(mode=0o700)
-        (directory / ".trial").write_bytes(directory.name.encode("ascii"))
+        try:
+            directory.mkdir(mode=0o700)
+            if not plain_directory(directory) or any(directory.iterdir()):
+                raise OSError
+            with (directory / ".trial").open("xb") as tag:
+                tag.write(directory.name.encode("ascii"))
+        except OSError:
+            raise SystemExit("Не удалось создать пустой каталог репетиции.") from None
         try:
             launch(directory, True)
         finally:
