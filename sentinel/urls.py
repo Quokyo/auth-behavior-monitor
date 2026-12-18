@@ -32,6 +32,7 @@ def web(request, asset="index.html"):
         ".js": "application/javascript",
         ".css": "text/css",
         ".woff2": "font/woff2",
+        ".woff": "font/woff",
         ".svg": "image/svg+xml",
         ".png": "image/png",
         ".ico": "image/x-icon",
