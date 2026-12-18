@@ -10,6 +10,7 @@
     "check": "tsc --noEmit",
     "setup": "node scripts/studio.mjs install",
     "dev": "node scripts/studio.mjs start",
+    "pilot:demo": "node scripts/studio.mjs pilot",
     "lesson": "node scripts/studio.mjs lesson",
     "verify": "node scripts/studio.mjs test"
   },

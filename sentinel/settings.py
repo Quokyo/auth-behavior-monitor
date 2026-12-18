@@ -148,6 +148,9 @@ else:
         }
     }
 SESSION_COOKIE_NAME = ("__Host-" if PUBLIC else "") + "abm_" + ROLE
+# Cookies are scoped to a host, not to its port. Don't mix the demo with a saved session.
+if not PUBLIC and BASE_PORT != 8740:
+    SESSION_COOKIE_NAME += "_" + str(BASE_PORT)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = PUBLIC
 SESSION_COOKIE_SAMESITE = "Strict"

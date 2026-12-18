@@ -97,7 +97,7 @@ function build() {
 try {
   if (Number(process.versions.node.split(".")[0]) !== 24)
     throw Error("Для проекта выбрана версия Node.js 24.")
-  if (!["install", "prepare", "start", "test", "lesson"].includes(action))
+  if (!["install", "prepare", "start", "test", "lesson", "pilot"].includes(action))
     throw Error("Неизвестный режим")
   preparePython()
   if (action === "lesson") run(python, ["-m", "scripts.lesson"])
@@ -107,7 +107,11 @@ try {
       run(python, ["-m", "pytest", "-q"])
       run(python, ["scripts/smoke.py"])
       run(python, ["scripts/resilience.py"])
+      run(python, ["scripts/integration_check.py"])
+      run(python, ["scripts/research_check.py", "--protocol", "2"])
+      run(python, ["scripts/pilot_check.py"])
     } else if (action === "start") run(python, ["-m", "scripts.studio"])
+    else if (action === "pilot") run(python, ["-m", "scripts.studio", "--pilot-demo"])
     else console.log("Окружение готово. В VS Code выберите «01 · Запустить три службы» и нажмите F5.")
   }
 } catch (error) {

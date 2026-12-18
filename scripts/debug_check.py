@@ -1,4 +1,4 @@
-"""Verify VS Code profiles 01 and 02 over DAP, without opening VS Code or a browser.
+"""Verify VS Code profiles 01, 02 and 05 over DAP, without opening VS Code or a browser.
 
 Reuse a copy of the project's prepared dependencies where available. Pass --adapter with the path to
 the Python Debugger extension's bundled/libs/debugpy/adapter directory, or install
@@ -25,7 +25,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
 ROLES = ("console", "shop", "office")
-URLS = {role: f"http://{HOST}:{9740 + i}" for i, role in enumerate(ROLES)}
 
 
 class CheckError(Exception):
@@ -122,7 +121,8 @@ def prepare(directory, profile, env):
     windows = launch.pop("windows", {})
     if os.name == "nt":
         launch.update(windows)
-    module = {"01": "scripts.studio", "02": "scripts.lesson"}[profile]
+    module = {"01": "scripts.studio", "02": "scripts.lesson", "05": "scripts.studio"}[profile]
+    subdir = ".local/rehearsal" if profile == "05" else ".local/studio/data"
     require(
         launch["type"] == "debugpy"
         and launch["request"] == "launch"
@@ -130,7 +130,8 @@ def prepare(directory, profile, env):
         and launch["console"] == "internalConsole"
         and launch["cwd"] == str(directory)
         and Path(launch["python"]).is_relative_to(directory / ".venv")
-        and Path(launch["env"]["ABM_HOME"]) == directory / ".local/studio/data",
+        and Path(launch["env"]["ABM_HOME"]) == directory / subdir
+        and launch.get("args", []) == (["--pilot-demo"] if profile == "05" else []),
         "Unexpected launch configuration",
     )
     (task,) = [
@@ -324,8 +325,8 @@ def lesson(dap, configuration):
     )
 
 
-def ports_free():
-    for port in range(9740, 9743):
+def ports_free(base):
+    for port in range(base, base + 3):
         try:
             with socket.socket() as test:
                 if os.name == "posix":
@@ -339,7 +340,12 @@ def ports_free():
 
 
 def studio(dap, configuration):
-    require(ports_free(), "Ports 9740-9742 are busy. Stop the previous session.")
+    profile = configuration["name"][:2]
+    demo = profile == "05"
+    base = 9840 if demo else 9740
+    urls = {role: f"http://{HOST}:{base + i}" for i, role in enumerate(ROLES)}
+    home = Path(configuration["env"]["ABM_HOME"])
+    require(ports_free(base), f"Ports {base}-{base + 2} are busy. Stop the previous session.")
     action = configuration["serverReadyAction"]
     require(
         action["action"] == "openExternally" and action["uriFormat"] == "%s",
@@ -348,11 +354,11 @@ def studio(dap, configuration):
     dap.launch(configuration)
     try:
         shown = dap.wait("event", "serverReady", 85)["url"]
-        require(shown == URLS["console"], "serverReadyAction did not identify this console")
-        require(not ports_free(), "Port probe missed an active service")
+        require(shown == urls["console"], "serverReadyAction did not identify this console")
+        require(not ports_free(base), "Port probe missed an active service")
         markers = set()
         for i, role in enumerate(ROLES):
-            connection = HTTPConnection(HOST, 9740 + i, timeout=5)
+            connection = HTTPConnection(HOST, base + i, timeout=5)
             try:
                 for path in ("/health", "/api/state", "/"):
                     connection.request("GET", path)
@@ -369,18 +375,47 @@ def studio(dap, configuration):
                         markers.add(data["run"])
                     else:
                         require(
-                            data["remote"] is False and data["origins"] == URLS, "Wrong environment"
+                            data["remote"] is False and data["origins"] == urls, "Wrong environment"
+                        )
+                        require(
+                            data["pilot"]["open"] is demo, "Pilot option leaked between profiles"
+                        )
+                        require(
+                            f"abm_{role}_{base}_csrf=" in response.getheader("Set-Cookie", ""),
+                            "Missing per-port cookie namespace",
                         )
             finally:
                 connection.close()
         require(len(markers) == 1, "Services belong to different runs")
+        if demo:
+            require(len(list(home.glob("trial-*/*.sqlite3"))) == 3, "Missing disposable databases")
     finally:
         dap.disconnect()
     end = time.monotonic() + 25
-    while not ports_free() and time.monotonic() < end:
+    while not ports_free(base) and time.monotonic() < end:
         time.sleep(0.2)
-    require(ports_free(), "Ports were not released after disconnect")
-    print("PASS 01: serverReadyAction, HTML and API, disconnect, ports 9740-9742 free", flush=True)
+    require(ports_free(base), "Ports were not released after disconnect")
+    if demo:
+        tasks = json.loads((dap.directory / ".vscode/tasks.json").read_text("utf8"))["tasks"]
+        (task,) = [t for t in tasks if t["label"] == configuration["postDebugTask"]]
+        task = resolve(task, dap.directory)
+        if os.name == "nt":
+            task.update(task.pop("windows"))
+        require(
+            task["type"] == "process"
+            and task["command"] == configuration["python"]
+            and task["args"] == ["-m", "scripts.studio", "--finish-demo"]
+            and task["options"]["cwd"] == str(dap.directory),
+            "Unexpected cleanup task",
+        )
+        subprocess.run([task["command"], *task["args"]], cwd=dap.directory, timeout=20, check=True)
+        require(not any(home.iterdir()), "Trial data survived disconnect")
+        saved = dap.directory / ".local/studio/data"
+        require(len(list(saved.glob("*.sqlite3"))) == 3, "Normal studio databases disappeared")
+    print(
+        f"PASS {profile}: serverReadyAction, HTML and API, disconnect, ports {base}-{base + 2} free",
+        flush=True,
+    )
     return markers.pop()
 
 
@@ -398,7 +433,7 @@ def main():
         directory = Path(name).resolve()
         env = workspace(directory)
         runs = set()
-        for profile, check in (("02", lesson), ("01", studio), ("01", studio)):
+        for profile, check in (("02", lesson), ("01", studio), ("01", studio), ("05", studio)):
             launch = prepare(directory, profile, env)
             dap = Adapter(directory, env, args.adapter)
             try:
@@ -407,7 +442,7 @@ def main():
                     runs.add(marker)
             finally:
                 dap.close()
-        require(len(runs) == 2, "F5 did not start a fresh service group")
+        require(len(runs) == 3, "F5 did not start a fresh service group")
         print("PASS: consecutive F5 launches used distinct service groups")
 
 
