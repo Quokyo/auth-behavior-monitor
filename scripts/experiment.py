@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -10,29 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sentinel.lab import run, run_v2  # noqa: E402
-
-
-def git_revision():
-    try:
-        version = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-            check=True,
-            timeout=5,
-        ).stdout.strip()
-        source = subprocess.run(
-            ["git", "status", "--porcelain", "--", "sentinel/lab"],
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-            check=True,
-            timeout=5,
-        ).stdout
-        return version + ("+local" if source else "")
-    except OSError, subprocess.SubprocessError:
-        return "unknown"
+from sentinel.revision import revision as git_revision  # noqa: E402
 
 
 def main():

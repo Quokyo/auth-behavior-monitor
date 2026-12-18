@@ -2,7 +2,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 
-from . import control, gate, identity, sites, wire
+from . import control, gate, identity, research, sites, wire
 from .identity import Problem, ensure
 
 
@@ -19,6 +19,8 @@ def commands(request, action, data):
         request.session["scenario"] = data["name"]
         return {"message": "Условия демонстрации обновлены"}
     ensure(request.access, "Войдите в систему", 401)
+    if action == "research":
+        return research.command(request, data)
     if action == "logout":
         return gate.logout(request)
     if action == "activate":
@@ -39,6 +41,11 @@ def api(request, action):
                 info["policy"] = (cached() or {}).get("version")
             info["scenario"] = request.session.get("scenario", "")
             return JsonResponse(info)
+        if action in ("lab", "export") and request.method == "GET":
+            ensure(request.access, "Войдите в систему", 401)
+            if action == "lab":
+                return JsonResponse(research.overview(request))
+            return research.export(request)
         if action == "account" and request.method == "GET":
             ensure(request.access, "Войдите в систему", 401)
             return JsonResponse(sites.base(request))

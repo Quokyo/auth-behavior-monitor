@@ -106,6 +106,16 @@ class Research(models.Model):
     result = models.JSONField()
     artifact = models.JSONField(default=dict)
     active = models.BooleanField(default=False)
+    model_digest = models.CharField(max_length=64, blank=True)
+    journal = models.BinaryField(default=bytes)
+    journal_digest = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["active"], condition=models.Q(active=True), name="one_observer"
+            )
+        ]
 
 
 class Rate(models.Model):

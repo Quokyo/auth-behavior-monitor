@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.views.decorators.csrf import csrf_exempt
 
-from . import rules, wire
+from . import research, rules, wire
 from .models import Event, Policy, Setting, Termination, Trail
 from .wire import as_id, exact, require
 
@@ -76,12 +76,15 @@ def classify(site, e, at):
             at__lt=at,
             at__gte=at - timedelta(days=30),
         )
-        .order_by("-at")
+        .order_by("-at", "-pk")
         .values_list("observation", flat=True)[:60]
     )
     prior = [{**h, "hour": wire.parse_hour(h["at"])} for h in history]
     result = rules.evaluate({**e, "hour": at.hour}, prior)
     flags = Event.objects.filter(site=site, subject=e["subject"], at__lt=at)
+    comparison = research.compare({**e, "hour": at.hour}, flags, at)
+    if comparison:
+        result["comparison"] = comparison
     previous = flags.filter(reviewed="confirmed").order_by("-at").first()
     if previous and not flags.filter(at__gt=previous.at, outcome="verified", trusted=True).exists():
         result["score"] = max(60, result["score"])
