@@ -24,11 +24,13 @@ def read_with_policy(shop, site, events, version, expected_rules, decision):
 
     def synchronized():
         peer = site("shop")
+        state = shop.get()
         # active is the site's last acknowledgement. Check what the site serves now too.
         evidence.update(
             published=peer["current"],
             acknowledged=peer["active"],
-            local=shop.get()["policy"],
+            local=state["policy"],
+            roaming=state["scenario"] == "roaming",
             connected=peer["connected"],
             paused=peer["paused"],
             queued=peer["queue"],
@@ -41,7 +43,8 @@ def read_with_policy(shop, site, events, version, expected_rules, decision):
         evidence["sync_ms"] = elapsed(start)
         current = next(p for p in peer["policies"] if p["version"] == version)
         evidence["rules_match"] = current["rules"] == expected_rules
-        assert evidence["rules_match"] and peer["connected"] and not peer["paused"]
+        assert evidence["rules_match"] and evidence["roaming"]
+        assert peer["connected"] and not peer["paused"]
 
         stage = "request"
         previous = {row["eid"] for row in shop.get("account")["recent"]}
@@ -57,16 +60,20 @@ def read_with_policy(shop, site, events, version, expected_rules, decision):
             if not isinstance(details, tuple) or len(details) < 2:
                 raise
             evidence["http"] = details[1]
-            response = {}
+            response = None
         finally:
             # Includes CSRF lookup and delivery of the receipt, not just /v1/assess.
             evidence["post_ms"] = elapsed(began)
-        evidence["response"] = {
-            "decision": response.get("decision"),
-            "fallback": response.get("fallback"),
-            "challenge": response.get("challenge", False),
-            "has_orders": "orders" in response,
-        }
+        evidence["response"] = (
+            None
+            if response is None
+            else {
+                "decision": response.get("decision"),
+                "fallback": response.get("fallback"),
+                "challenge": response.get("challenge", False),
+                "has_orders": "orders" in response,
+            }
+        )
 
         stage = "site receipt"
         (local,) = [
@@ -100,8 +107,8 @@ def read_with_policy(shop, site, events, version, expected_rules, decision):
         }
 
         stage = "verdict"
-        assert evidence["http"] == expected_status and response["fallback"] is False
-        assert not response.get("challenge")
+        assert evidence["http"] == expected_status and response is not None
+        assert response["fallback"] is False and not response.get("challenge")
         assert event["version"] == version and score["score"] == 100
         assert local["fallback"] is event["fallback"] is False
         assert local["actual"] == event["actual"] == event["decision"] == decision
@@ -144,7 +151,8 @@ def run(engine=None):
         d = credentials()
         shop.post("register", d)
         otp = pyotp.TOTP(office.post("enroll", d)["secret"])
-        # Enroll against the preceding 30-second step to test single-use confirmation without sleeping.
+        # Use the preceding step for enrollment, keeping the current one for login.
+        # Leave at least eight seconds for the CSRF request and registration.
         while time.time() % 30 > 22:
             time.sleep(0.2)
         office.post("register", {**d, "otp": otp.at(int(time.time()) - 30)})
