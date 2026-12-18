@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 
 DENY = re.compile(
     r"(?:^|/)(?:\.env[^/]*|state|\.local|\.venv|node_modules|credentials|target|binaries)(?:/|$)"
-    r"|\.(?:pem|pfx|crt|key|p12|log|sqlite\d*|db|jsonl|csv|docx|pdf|joblib|pkl|parquet|zip|dmg|exe)($|-)",
+    r"|\.(?:pem|pfx|crt|key|secret|p12|log|sqlite\d*|db|jsonl|csv|docx|pdf|joblib|pkl|parquet|zip|dmg|exe)($|-)",
     re.I,
 )
 PRIVATE = re.compile(
@@ -36,6 +36,8 @@ def main():
     if "--self-test" in sys.argv:
         assert invalid("state/db", b"")
         assert invalid("a/.env.local", b"")
+        assert invalid("archive/shop_key.secret", b"demo")
+        assert invalid("office_secret.SECRET", b"demo")
         assert invalid("source.py", b"gh" + b"p_" + b"A" * 36)
         assert not invalid("src/demo.py", b"demo")
         print("Publication controls OK")
