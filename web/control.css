@@ -1,20 +1,20 @@
 .pad {
-  padding: 23px;
+  padding: 24px;
 }
 .pad > p,
 .pad .sessionLine p,
 .auditItem p,
 .profileRow p {
   font-size: 13px;
-  font-weight: 540;
+  font-weight: 500;
 }
 .pad > h2,
 .pad > .between h2 {
   line-height: 1.35;
 }
 .reviewForm {
-  margin-top: 22px;
-  gap: 14px;
+  margin-top: 24px;
+  gap: 16px;
 }
 .reviewForm textarea {
   min-height: 74px;
@@ -37,7 +37,7 @@
 .pager {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 12px;
 }
 .segmented {
   background: var(--bg);
@@ -48,7 +48,7 @@
   flex-wrap: wrap;
 }
 .segmented button {
-  padding: 9px 13px;
+  padding: 8px 12px;
   border-radius: 8px;
   color: var(--sub);
   font-size: 12px;
@@ -64,7 +64,7 @@
   flex: 1;
   background: #fff;
   justify-content: flex-start;
-  padding: 18px 22px;
+  padding: 20px 24px;
   gap: 12px;
   text-align: left;
 }
@@ -78,9 +78,9 @@
 .chooseSites button > div > span {
   display: block;
   font-size: 12px;
-  font-weight: 560;
+  font-weight: 500;
   color: var(--sub);
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .chooseSites .badgeIcon {
   width: 37px;
@@ -93,7 +93,7 @@
   max-width: 200px;
 }
 .thresholds input {
-  padding: 8px 11px;
+  padding: 8px 12px;
   font-size: 14px;
 }
 .policyTable {
@@ -102,7 +102,7 @@
 }
 .policyTable th,
 .policyTable td {
-  padding: 9px 8px;
+  padding: 8px 8px;
   font-size: 12px;
 }
 .policyTable th {
@@ -121,7 +121,7 @@
   border-color: transparent;
   font-size: 12px;
   padding: 8px 4px;
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
 }
 .act.deny {
   color: #bb273c;
@@ -158,8 +158,8 @@
   display: grid;
   grid-template-columns: 37px 2fr repeat(3, 1fr) 22px;
   text-align: left;
-  gap: 14px;
-  padding: 13px 10px;
+  gap: 16px;
+  padding: 12px 12px;
   border-top: 1px solid var(--line);
   font-size: 14px;
 }
@@ -172,7 +172,7 @@
 }
 .pager {
   justify-content: flex-end;
-  padding: 14px 22px;
+  padding: 16px 24px;
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
@@ -180,7 +180,7 @@
   min-height: 42px;
 }
 .rail nav button:nth-child(6) {
-  margin-top: 22px;
+  margin-top: 24px;
   position: relative;
 }
 .rail nav button:nth-child(6):before {
@@ -210,24 +210,24 @@
 }
 .attention p {
   font-size: 12px;
-  font-weight: 560;
+  font-weight: 500;
 }
 .attention > svg:first-child {
   color: #cd6622;
 }
 @media (max-width: 770px) {
   .pad {
-    padding: 17px;
+    padding: 16px;
   }
   .chooseSites {
     flex-wrap: wrap;
   }
   .chooseSites button {
-    padding: 13px 16px;
+    padding: 12px 16px;
     flex-basis: 100%;
   }
   .thresholds {
-    gap: 9px;
+    gap: 8px;
     align-items: flex-end;
   }
   .thresholds label {
@@ -236,7 +236,7 @@
   .profileRow {
     grid-template-columns: 35px 2fr 1fr 15px;
     gap: 8px;
-    padding: 11px 1px;
+    padding: 12px 1px;
   }
   .profileRow div:nth-child(n + 4) {
     display: none;
@@ -245,11 +245,11 @@
     font-size: 11px;
   }
   .segmented button {
-    padding-inline: 9px;
+    padding-inline: 8px;
   }
   .pager {
-    gap: 9px;
-    padding: 14px 10px;
+    gap: 8px;
+    padding: 16px 12px;
     justify-content: space-between;
   }
 }

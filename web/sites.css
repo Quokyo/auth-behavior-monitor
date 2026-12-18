@@ -16,30 +16,6 @@
   --tint: #d9f3ea;
   --brand: #073e38;
 }
-.shop .cover {
-  background: radial-gradient(ellipse at 38% 59%, #554b3c 0, #362c29 48%, #231e1b 92%);
-}
-.office .cover {
-  background: radial-gradient(ellipse at 38% 59%, #195c50 0, #0e4038 48%, #082b2e 92%);
-}
-.shop .cover .radar {
-  filter: hue-rotate(160deg);
-}
-.office .cover .radar {
-  filter: hue-rotate(-59deg);
-}
-.shop .cover .eyebrow,
-.shop .cover footer {
-  color: #ffbc83;
-}
-.office .cover .eyebrow,
-.office .cover footer {
-  color: #99dec8;
-}
-.shop .cover p,
-.office .cover p {
-  color: #ffffffce;
-}
 .trainingApp {
   min-height: 100dvh;
   color: var(--ink);
@@ -63,12 +39,12 @@
 .trainingBar .mode,
 .trainingBar .scenario {
   color: inherit;
-  font-weight: 590;
+  font-weight: 500;
   font-size: 11px;
 }
 .trainingBar .scenario select {
   border-radius: 0;
-  padding: 4px 14px 4px 0;
+  padding: 4px 16px 4px 0;
   font-size: 11px;
   min-width: 193px;
 }
@@ -81,24 +57,24 @@
 }
 .siteNav .frame {
   min-height: 78px;
-  gap: 46px;
+  gap: 48px;
 }
 .siteNav .brand {
   font-size: 25px;
-  letter-spacing: -0.06em;
-  gap: 9px;
+  letter-spacing: normal;
+  gap: 8px;
 }
 .siteNav nav {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 .siteNav nav button,
 .profileButton {
   color: var(--sub);
-  padding: 10px 15px;
-  border-radius: 20px;
+  padding: 12px 16px;
+  border-radius: 10px;
   font-size: 14px;
-  font-weight: 680;
+  font-weight: 600;
   min-height: 42px;
 }
 .siteNav nav button:hover,
@@ -128,7 +104,7 @@
 }
 .profileButton {
   background: var(--bg);
-  padding-inline: 14px;
+  padding-inline: 16px;
   max-width: 200px;
   min-width: 0;
 }
@@ -145,11 +121,11 @@
   margin-top: auto;
 }
 .siteBody {
-  padding-block: 29px 49px;
+  padding-block: 28px 48px;
 }
 .siteCard {
   background: white;
-  padding: 25px 27px;
+  padding: 24px 28px;
   border: 1px solid var(--line);
   border-radius: 16px;
   min-width: 0;
@@ -167,7 +143,7 @@
 .docGrid,
 .bagLine {
   display: grid;
-  gap: 18px;
+  gap: 20px;
   align-items: start;
 }
 .gridTwo {
@@ -183,7 +159,7 @@
   width: 100%;
 }
 .sessionLine {
-  padding: 14px 0;
+  padding: 16px 0;
 }
 .sessionLine + .sessionLine,
 .orderLine + .orderLine {
@@ -198,7 +174,7 @@
   width: 21px;
 }
 .orderLine {
-  padding: 10px 0;
+  padding: 12px 0;
 }
 .store {
   gap: 24px;
@@ -208,30 +184,28 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
   padding: 0 6%;
-  background:
-    radial-gradient(circle at 73% 45%, #fff3dacc 0 14%, transparent 14.2%),
-    linear-gradient(112deg, #f9ebd8 10%, #f1d6b7 58%, #eac39a);
-  border-radius: 26px;
+  background: #f3e5d1;
+  border-radius: 10px;
   overflow: hidden;
   position: relative;
 }
 .heroProduct > div {
-  padding-block: 37px;
+  padding-block: 36px;
   position: relative;
   z-index: 1;
 }
 .heroProduct h1 {
   font-size: clamp(36px, 4vw, 60px);
-  letter-spacing: -0.063em;
-  margin: 7px 0 14px;
-  font-weight: 780;
+  letter-spacing: normal;
+  margin: 8px 0 16px;
+  font-weight: 600;
 }
 .heroProduct .eyebrow {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  letter-spacing: 0.13em;
+  letter-spacing: normal;
   color: #88431d;
 }
 .heroProduct .eyebrow span {
@@ -248,9 +222,9 @@
   margin-bottom: 24px;
 }
 .blackBtn {
-  padding: 13px 22px;
+  padding: 12px 24px;
   background: #282722;
-  border-radius: 30px;
+  border-radius: 10px;
   color: white;
   font-size: 14px;
   gap: 16px;
@@ -271,11 +245,11 @@
   transform: rotate(8deg) scale(1.02) translateX(1%);
 }
 .storeHead {
-  margin-top: 11px;
+  margin-top: 12px;
 }
 .storeHead h2 {
   font-size: 29px;
-  letter-spacing: -0.05em;
+  letter-spacing: normal;
 }
 .storeHead sup {
   font-size: 13px;
@@ -283,12 +257,18 @@
 }
 .storeHead .search {
   max-width: 260px;
+  min-width: 0;
+}
+.storeHead select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 136px;
 }
 .storeHead input,
 .storeHead select {
   border-color: var(--line);
-  border-radius: 30px;
-  padding-block: 11px;
+  border-radius: 10px;
+  padding-block: 12px;
   background: white;
 }
 .categories {
@@ -300,9 +280,9 @@
   border: 1px solid var(--line);
   font-size: 13px;
   background: white;
-  padding: 9px 18px;
-  font-weight: 660;
-  border-radius: 30px;
+  padding: 8px 20px;
+  font-weight: 600;
+  border-radius: 10px;
 }
 .categories .on,
 .categories button:hover {
@@ -312,18 +292,18 @@
 }
 .productGrid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 33px 21px;
+  gap: 32px 20px;
 }
 .product {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
   align-items: stretch;
 }
 .artPanel {
   background: #f1efea;
   width: 100%;
-  padding: 14px;
+  padding: 16px;
   border-radius: 17px;
   overflow: hidden;
 }
@@ -333,27 +313,25 @@
 .product:nth-child(3n + 3) .artPanel {
   background: #f5eee4;
 }
-.product .artPanel .productArt {
-  transition: transform 0.32s ease-out;
-}
-.product .artPanel:hover .productArt {
-  transform: scale(1.07);
+
+.product .artPanel:hover {
+  background: #e8e4de;
 }
 .product > div {
-  padding-inline: 3px;
+  padding-inline: 4px;
 }
 .product > div > div > button {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
 }
 .product > div p {
   font-size: 12px;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .product b {
   font-size: 18px;
-  letter-spacing: -0.03em;
+  letter-spacing: normal;
 }
 .addCart,
 .units {
@@ -361,12 +339,12 @@
   align-items: center;
   justify-content: center;
   min-height: 36px;
-  border-radius: 22px;
+  border-radius: 10px;
   background: #f2eee5;
   color: var(--ink);
-  font-weight: 730;
+  font-weight: 600;
   font-size: 13px;
-  gap: 7px;
+  gap: 8px;
 }
 .addCart {
   width: 37px;
@@ -386,7 +364,7 @@
 }
 .bagLine {
   grid-template-columns: 98px minmax(0, 1fr) auto 84px auto;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
 }
 .bagLine .productArt {
@@ -399,23 +377,23 @@
 .officeLayout {
   grid-template-columns: 214px minmax(0, 1fr);
   gap: 44px;
-  margin-top: 15px;
+  margin-top: 16px;
 }
 .folders {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   align-content: start;
 }
 .folders .eyebrow {
   color: var(--sub);
-  margin: 7px 14px 10px;
+  margin: 8px 16px 12px;
 }
 .folders button {
   justify-content: flex-start;
   font-size: 14px;
-  gap: 13px;
-  font-weight: 610;
-  padding: 12px 15px;
+  gap: 12px;
+  font-weight: 500;
+  padding: 12px 16px;
   border-radius: 9px;
   color: #51645f;
 }
@@ -430,7 +408,7 @@
 }
 .roleNote {
   padding: 20px 16px;
-  margin-top: 25px;
+  margin-top: 24px;
   border: 1px solid var(--line);
   border-radius: 14px;
   font-size: 13px;
@@ -439,19 +417,19 @@
   display: block;
   width: 21px;
   color: var(--accent);
-  margin-bottom: 13px;
+  margin-bottom: 12px;
 }
 .roleNote p {
-  margin-top: 5px;
+  margin-top: 4px;
   font-size: 12px;
 }
 .docSpace .eyebrow {
   color: var(--accent);
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 .docSpace h1 {
   font-size: 35px;
-  letter-spacing: -0.05em;
+  letter-spacing: normal;
 }
 .docSpace .inputIcon input {
   border-color: var(--line);
@@ -472,8 +450,8 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  gap: 17px;
-  padding: 10px;
+  gap: 16px;
+  padding: 12px;
   text-align: left;
 }
 .docItem:hover {
@@ -487,28 +465,6 @@
   position: relative;
   background: var(--art);
   color: var(--pen);
-}
-.docArt:before,
-.docArt:after {
-  content: "";
-  display: block;
-  width: 167px;
-  height: 167px;
-  position: absolute;
-  right: -20px;
-  bottom: -84px;
-  border-radius: 50%;
-  background: repeating-radial-gradient(
-    circle,
-    transparent 0 4px,
-    currentColor 4px 5px,
-    transparent 5px 8px
-  );
-  opacity: 0.37;
-}
-.docArt:after {
-  transform: translate(-45px, -33px);
-  opacity: 0.22;
 }
 .pattern0 {
   --art: #dcefe4;
@@ -548,22 +504,22 @@
 .docSummary strong {
   font-size: 16px;
   line-height: 1.35;
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
 }
 .docSummary p {
   font-size: 12px;
-  font-weight: 570;
-  margin-top: 6px;
+  font-weight: 500;
+  margin-top: 8px;
 }
 .docItem > .between {
   margin-top: auto;
   font-size: 12px;
   color: var(--accent);
-  padding: 9px 8px 6px;
+  padding: 8px 8px 8px;
 }
 .docGrid.listed {
   grid-template-columns: 100%;
-  gap: 9px;
+  gap: 8px;
 }
 .listed .docItem {
   display: grid;
@@ -589,7 +545,7 @@
 }
 .paper {
   background: #f6f9f8;
-  padding: 22px 24px;
+  padding: 24px 24px;
   line-height: 1.8;
   border-radius: 10px;
   white-space: pre-wrap;
@@ -616,7 +572,7 @@
 }
 @media (max-width: 1050px) {
   .siteNav .frame {
-    gap: 22px;
+    gap: 24px;
   }
   .siteNav nav button,
   .profileButton {
@@ -660,7 +616,7 @@
   }
   .siteNav .frame {
     flex-wrap: wrap;
-    gap: 9px;
+    gap: 8px;
     min-height: 0;
     padding-block: 12px;
   }
@@ -673,8 +629,8 @@
   }
   .siteNav nav button {
     min-height: 36px;
-    padding: 8px 14px;
-    gap: 6px;
+    padding: 8px 16px;
+    gap: 8px;
   }
   .trainingBar .scenario > span,
   .trainingBar .scenario > svg:first-child {
@@ -697,15 +653,15 @@
   .folders {
     display: flex;
     overflow: auto;
-    gap: 5px;
+    gap: 4px;
   }
   .folders > div {
     display: none;
   }
   .folders button {
     font-size: 12px;
-    gap: 6px;
-    padding: 9px 11px;
+    gap: 8px;
+    padding: 8px 12px;
     white-space: nowrap;
   }
   .folders button svg {
@@ -715,13 +671,13 @@
     margin-top: 0;
   }
   .siteCard {
-    padding: 18px;
+    padding: 20px;
   }
   .siteBody {
     padding-block: 20px 32px;
   }
   .productGrid {
-    gap: 25px 14px;
+    gap: 24px 16px;
   }
   .product > div > div > button {
     font-size: 14px;
@@ -733,7 +689,7 @@
   }
   .productGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 12px;
+    gap: 24px 12px;
   }
   .heroProduct {
     border-radius: 19px;
@@ -743,18 +699,18 @@
   .heroProduct h1 {
     font-size: 30px;
     line-height: 1.04;
-    margin: 11px 0;
+    margin: 12px 0;
   }
   .heroProduct > div {
-    padding-block: 26px;
+    padding-block: 28px;
   }
   .heroProduct .eyebrow {
-    font-size: 9px;
-    letter-spacing: 0.05em;
+    font-size: 11px;
+    letter-spacing: normal;
   }
   .heroProduct p {
     font-size: 12px;
-    margin-bottom: 17px;
+    margin-bottom: 16px;
   }
   .heroProduct .productArt {
     height: 187px;
@@ -762,28 +718,31 @@
   }
   .blackBtn {
     font-size: 12px;
-    padding: 10px 13px;
+    padding: 12px 12px;
     gap: 8px;
   }
   .store {
-    gap: 15px;
+    gap: 16px;
   }
   .storeHead > .row {
     width: 100%;
     align-items: stretch;
-    gap: 7px;
+    gap: 8px;
   }
   .storeHead .search {
     max-width: 100%;
     min-width: 0;
+  }
+  .storeHead select {
+    min-width: 122px;
   }
   .storeHead .search input,
   .storeHead select {
     font-size: 12px;
   }
   .storeHead .search input {
-    padding-left: 34px;
-    padding-right: 9px;
+    padding-left: 36px;
+    padding-right: 8px;
   }
   .storeHead .search > svg {
     width: 15px;
@@ -794,11 +753,11 @@
     flex-wrap: nowrap;
   }
   .categories button {
-    padding: 8px 14px;
+    padding: 8px 16px;
     font-size: 12px;
   }
   .artPanel {
-    padding: 6px;
+    padding: 8px;
     border-radius: 12px;
   }
   .product > div > div > button {
@@ -813,7 +772,7 @@
     font-size: 15px;
   }
   .product > div {
-    gap: 6px;
+    gap: 8px;
   }
   .addCart {
     width: 32px;
@@ -830,7 +789,7 @@
   }
   .bagLine {
     grid-template-columns: 50px 1fr auto auto;
-    gap: 6px;
+    gap: 8px;
     font-size: 12px;
   }
   .bagLine .units {
@@ -844,14 +803,14 @@
     font-size: 27px;
   }
   .docSpace .eyebrow {
-    font-size: 9px;
+    font-size: 11px;
   }
   .docGrid {
     gap: 12px;
   }
   .docItem {
-    padding: 7px;
-    gap: 13px;
+    padding: 8px;
+    gap: 12px;
   }
   .docArt {
     height: 91px;
@@ -867,30 +826,30 @@
     right: -85px;
   }
   .docSummary {
-    padding-inline: 5px;
+    padding-inline: 4px;
   }
   .docSummary strong {
     font-size: 14px;
   }
   .docSummary p,
   .docItem > .between {
-    font-size: 10px;
+    font-size: 11px;
   }
   .docItem > .between {
     padding: 4px;
   }
   .listed .docItem {
-    gap: 6px;
+    gap: 8px;
   }
   .listed .docItem > .between > span,
   .docItem .pill + svg {
     display: none;
   }
   .docItem .pill {
-    font-size: 10px;
+    font-size: 11px;
   }
   .paper {
-    padding: 13px;
+    padding: 12px;
     font-size: 13px;
   }
 }
@@ -906,7 +865,7 @@
   }
   .siteNav nav button {
     font-size: 12px;
-    padding-inline: 10px;
+    padding-inline: 12px;
   }
   .heroProduct h1 {
     font-size: 26px;

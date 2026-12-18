@@ -1,7 +1,7 @@
 import os
 
 from django.conf import settings
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.urls import path
 
 from .collector import service
@@ -39,6 +39,12 @@ def web(request, asset="index.html"):
     }
     if target.suffix not in types:
         raise Http404
+    if asset == "index.html":
+        template = target.read_text("utf8")
+        page = template.replace('data-app="service"', f'data-app="{settings.ROLE}"')
+        if settings.ROLE == "console":
+            page = page.replace('content="light"', 'content="dark"').replace("#111a33", "#141618")
+        return HttpResponse(page, content_type=types[".html"])
     return FileResponse(target.open("rb"), content_type=types[target.suffix])
 
 

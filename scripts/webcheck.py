@@ -18,12 +18,22 @@ def check(screens=None, channel=None):
         browser = pw.chromium.launch(channel=channel)
         context = browser.new_context(viewport={"width": 1440, "height": 920}, locale="ru-RU")
         faults = []
+        revoking = False
+
+        def inspect(msg):
+            if msg.type != "error":
+                return
+            url = msg.location.get("url", "")
+            # A background poll can reach the shop after revocation but before /state.
+            if revoking and url == shop.url + "/api/account" and "401" in msg.text:
+                return
+            faults.append((url, msg.text))
 
         def page(client):
             tab = context.new_page()
             tab.set_default_timeout(12000)
             tab.on("pageerror", lambda e: faults.append(str(e)))
-            tab.on("console", lambda msg: faults.append(msg.text) if msg.type == "error" else None)
+            tab.on("console", inspect)
             tab.goto(client.url)
             return tab
 
@@ -31,6 +41,7 @@ def check(screens=None, channel=None):
             tab.evaluate("document.fonts.ready")
             assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth"), label
             if screens:
+                tab.locator(".toast").wait_for(state="hidden")
                 tab.screenshot(path=screens / (label + ".png"))
 
         def create(tab, d, button):
@@ -40,6 +51,8 @@ def check(screens=None, channel=None):
 
         desk = page(admin)
         desk.get_by_text("Создайте кабинет").wait_for()
+        assert desk.locator("html").get_attribute("data-app") == "console"
+        assert desk.evaluate("getComputedStyle(document.documentElement).colorScheme") == "dark"
         screenshot(desk, "setup")
         create(desk, credentials(), "Создать кабинет")
         desk.get_by_text("Обзор защиты").wait_for()
@@ -51,6 +64,10 @@ def check(screens=None, channel=None):
         store.get_by_role("button", name="Войти", exact=True).click()
         store.get_by_role("button", name="Выйти", exact=True).wait_for()
         desk.get_by_text("Разрешено", exact=True).first.wait_for()
+        desk.get_by_role("button", name="24 часа", exact=True).click()
+        wait(lambda: desk.locator(".watch .bar").count() == 24)
+        desk.get_by_role("button", name="30 минут", exact=True).click()
+        wait(lambda: desk.locator(".watch .bar").count() == 30)
         screenshot(desk, "overview")
         desk.get_by_text("Разрешено", exact=True).first.click()
         desk.get_by_text("Правило нового IP").wait_for()
@@ -59,6 +76,7 @@ def check(screens=None, channel=None):
         desk.set_viewport_size({"width": 390, "height": 844})
         wait(lambda: desk.locator(".rail").bounding_box()["x"] < -250)
         screenshot(desk, "mobile")
+        assert store.locator("html").get_attribute("data-app") == "shop"
         screenshot(store, "shop")
         store.get_by_role("button", name="В корзину · Наушники Wave 02").click()
         store.get_by_role("button", name="Увеличить количество").wait_for()
@@ -128,8 +146,10 @@ def check(screens=None, channel=None):
         desk.get_by_role("button", name="Сеансы", exact=True).click()
         screenshot(desk, "sessions")
         desk.get_by_text("Завершить сеанс", exact=True).first.click()
+        revoking = True
         desk.get_by_text("Подтвердить отзыв", exact=True).click()
         store.get_by_role("button", name="Войти", exact=True).wait_for(timeout=25000)
+        assert context.request.get(shop.url + "/api/account").status == 401
         desk.get_by_role("button", name="Аудит", exact=True).click()
         desk.get_by_text("Учебная проверка версии").wait_for()
         desk.get_by_role("button", name="Настройки", exact=True).click()

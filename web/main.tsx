@@ -1,3 +1,9 @@
+import "@fontsource/ibm-plex-sans/latin-400.css"
+import "@fontsource/ibm-plex-sans/cyrillic-400.css"
+import "@fontsource/ibm-plex-sans/latin-500.css"
+import "@fontsource/ibm-plex-sans/cyrillic-500.css"
+import "@fontsource/ibm-plex-sans/latin-600.css"
+import "@fontsource/ibm-plex-sans/cyrillic-600.css"
 import "@fontsource-variable/manrope"
 import "@fontsource/ibm-plex-mono/500.css"
 import { useEffect, useState } from "react"
@@ -25,6 +31,8 @@ import { names, scenarios } from "./types"
 import Dashboard from "./Dashboard"
 import "./style.css"
 import "./sites.css"
+import "./watch.css"
+import { EntranceStory } from "./Watch"
 import Sites from "./Sites"
 
 export function Mode() {
@@ -139,82 +147,6 @@ export function Qr({ reply }: { reply: Reply }) {
     </div>
   )
 }
-function Constellation() {
-  return (
-    <svg className="radar" viewBox="0 0 560 390" fill="none" aria-hidden="true">
-      <defs>
-        <radialGradient id="core">
-          <stop stopColor="#638cff" stopOpacity=".45" />
-          <stop offset="1" stopColor="#4a73fd" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="sweep">
-          <stop stopColor="#4473ff" stopOpacity="0" />
-          <stop offset="1" stopColor="#547ffe" stopOpacity=".65" />
-        </linearGradient>
-        <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="0.85" fill="#7090e8" fillOpacity=".42" />
-        </pattern>
-      </defs>
-      <rect x="4" y="12" width="552" height="360" fill="url(#grid)" />
-      <circle cx="280" cy="193" r="190" fill="url(#core)" />
-      {[44, 86, 129, 174].map((r, i) => (
-        <circle
-          key={i}
-          cx="280"
-          cy="193"
-          r={r}
-          stroke="#85a6ff"
-          strokeOpacity=".38"
-          strokeDasharray={i === 2 ? "2 5" : ""}
-        />
-      ))}
-      <path d="M280 19V367 M42 193H518" stroke="#92acf7" opacity=".22" strokeDasharray="4 5" />
-      <path d="M280 193L280 19A174 174 0 0 1 437.7 119.5Z" fill="url(#sweep)" />
-      <path d="M280 193 437.7 119.5" stroke="#95b5ff" strokeWidth="1.5" />
-      <path
-        d="M160 256 216 135 280 193 378 235 410 133"
-        stroke="#aac3ff"
-        opacity=".7"
-        strokeDasharray="4 5"
-      />
-      {[
-        [160, 256],
-        [216, 135],
-        [378, 235],
-        [410, 133],
-        [237, 310],
-        [365, 82],
-        [147, 156],
-      ].map(([x, y], i) => (
-        <g key={i}>
-          <circle
-            cx={x}
-            cy={y}
-            r={i === 3 ? 17 : 10}
-            fill={i === 3 ? "#ffb662" : "#a5c4ff"}
-            fillOpacity=".2"
-          />
-          <circle cx={x} cy={y} r={i === 3 ? 6 : 4.5} fill={i === 3 ? "#ffba70" : "#abcaff"} />
-        </g>
-      ))}
-      <circle cx="280" cy="193" r="33" fill="#4266f5" stroke="#7ea2ff" />
-      <ShieldCheck x="262" y="175" width="36" height="36" stroke="white" strokeWidth="1.7" />
-      <g stroke="#6582bf" opacity=".7">
-        <path d="M160 256H101L84 273H27" />
-        <path d="M410 133H465L482 116H539" />
-      </g>
-      <g fill="#b6ceff" fontSize="11" fontFamily="IBM Plex Mono">
-        <text x="30" y="291">
-          01 / IP
-        </text>
-        <text x="467" y="106">
-          02 / OS
-        </text>
-      </g>
-    </svg>
-  )
-}
-
 function SignIn() {
   const { state, send, busy, error, clear, online } = useApp()
   const owner = state.service === "console",
@@ -233,11 +165,6 @@ function SignIn() {
       : owner
         ? "Вход в кабинет"
         : "Вход в аккаунт"
-  const topic = owner
-    ? "Контроль доступа"
-    : state.service === "shop"
-      ? "Магазин техники"
-      : "Рабочее пространство"
   const [hint, say] = useState("")
   function toggle() {
     change(!signup)
@@ -263,31 +190,24 @@ function SignIn() {
       <aside className="cover">
         <Brand />
         <div className="coverCopy">
-          <div className="eyebrow">{topic}</div>
           <h1>
-            {owner ? (
-              <>
-                Безопасность
-                <br />
-                каждого входа
-              </>
-            ) : state.service === "shop" ? (
-              "Ваше рабочее место"
-            ) : (
-              "Всё для команды"
-            )}
+            {owner
+              ? "Журнал входов и действий"
+              : state.service === "shop"
+                ? "Техника для рабочего стола"
+                : "Документы команды"}
           </h1>
           <p>
             {owner
-              ? "Следите за изменениями в поведении, проверяйте тревоги и управляйте доступом к двум сайтам."
+              ? "Проверяйте, с какого устройства вошёл пользователь и как сайт ответил на изменения в сеансе."
               : state.service === "shop"
-                ? "Соберите комплект техники, оформите учебный заказ и следите за его статусом."
-                : "Читайте внутренние документы, создавайте заметки и управляйте своими сеансами."}
+                ? "Соберите заказ и выберите пункт выдачи. Оплата и доставка в магазине учебные."
+                : "Откройте план выставки, проверьте календарь и сохраните личные заметки."}
           </p>
+          <EntranceStory role={state.service} />
         </div>
-        <Constellation />
         <footer>
-          <span>{owner ? "КОНТУР ВХОДА" : "УЧЕБНЫЙ САЙТ"}</span>
+          <span>{owner ? "Кабинет дежурного" : "Учебный сайт"}</span>
           <span>v{state.version}</span>
         </footer>
       </aside>
@@ -309,10 +229,10 @@ function SignIn() {
             <h1>{title}</h1>
             <p>
               {setup
-                ? "Это первый запуск. Задайте логин и пароль для управления защитой."
+                ? "Задайте логин и пароль первого администратора"
                 : registering
-                  ? "Используйте вымышленный логин и отдельный учебный пароль."
-                  : "Введите данные " + (owner ? "оператора" : "учебного аккаунта") + "."}
+                  ? "Выберите вымышленный логин и отдельный учебный пароль"
+                  : "Введите данные " + (owner ? "оператора" : "учебного аккаунта")}
             </p>
           </div>
           {hint && (
@@ -384,7 +304,7 @@ function SignIn() {
         </form>
         <div className="authFoot">
           <ShieldCheck size={17} />
-          {state.remote ? "Защищённое подключение" : "Данные остаются на этом устройстве"}
+          {state.remote ? "Подключение по HTTPS" : "Данные остаются на этом устройстве"}
         </div>
       </section>
     </div>
@@ -393,6 +313,7 @@ function SignIn() {
 function App() {
   const { state } = useApp()
   useEffect(() => {
+    document.documentElement.dataset.app = state.service
     document.title = names[state.service]
   }, [state.service])
   return (

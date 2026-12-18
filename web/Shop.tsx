@@ -265,7 +265,7 @@ export function Shop({ data, screen, go }: { data: Store; screen: string; go: (s
         ) : (
           !result && (
             <div className="siteCard">
-              <Empty title="Ваша корзина пуста">
+              <Empty title="Корзина пуста">
                 <button className="link" onClick={() => go("catalog")}>
                   Перейти в каталог
                 </button>
@@ -281,10 +281,10 @@ export function Shop({ data, screen, go }: { data: Store; screen: string; go: (s
         <div>
           <span className="eyebrow">
             <span />
-            Аудио · Wave 02
+            Аудио
           </span>
-          <h1>В своём ритме</h1>
-          <p>Мягкие амбушюры и до 42 часов музыки. Сосредоточьтесь на важном.</p>
+          <h1>Наушники Wave 02</h1>
+          <p>До 42 часов работы без подзарядки, мягкие амбушюры и складное оголовье</p>
           <button className="blackBtn" onClick={() => show(catalog[0])}>
             О наушниках
             <ArrowRight />

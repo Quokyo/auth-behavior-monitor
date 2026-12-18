@@ -180,7 +180,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refresh])
   useEffect(() => {
     if (!toast) return
-    const t = window.setTimeout(() => say(""), 3800)
+    const t = window.setTimeout(() => say(""), 2600)
     return () => clearTimeout(t)
   }, [toast])
   if (!state)
@@ -207,7 +207,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     say("")
     let reply: Reply | undefined
     try {
-      const { ok, result } = await request(path, state!.csrf, data)
+      const { ok, result, status } = await request(path, state!.csrf, data)
       reply = result
       if (result.challenge) {
         ask({ path, data: { ...data, otp: undefined }, done, message: result.message })
@@ -215,7 +215,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       if (!ok) {
         warn(result.error || "Не удалось выполнить операцию")
-        if (result.status === 403) ask(undefined)
+        if (status === 403 || status === 401) ask(undefined)
       } else {
         ask(undefined)
         const suffix = result.fallback

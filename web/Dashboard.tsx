@@ -1,3 +1,4 @@
+import { Graph, Trace, type Summary } from "./Watch"
 import {
   Admin,
   Audit,
@@ -10,24 +11,19 @@ import {
   type Peer,
 } from "./Control"
 import { Monitor, Users, SlidersHorizontal, ClipboardList, Settings2 } from "lucide-react"
-import { useEffect, useRef, useState, type ReactNode, type ComponentType } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import {
-  Activity,
   ArrowUpRight,
   BellRing,
   Box,
   BriefcaseBusiness,
   ChevronRight,
-  Clock3,
   FileClock,
-  Fingerprint,
   LayoutDashboard,
-  LockKeyhole,
   Menu,
   Radar,
   Search,
   ShieldAlert,
-  ShieldCheck,
   X,
 } from "lucide-react"
 import { Brand, Logout, Mode } from "./main"
@@ -74,25 +70,12 @@ export function EventModal({
     c = e.context
   return (
     <Modal title={operations[e.op] + " · " + names[e.site]} close={close} wide>
-      <div className="eventscore">
-        <div className={"scoreSquare " + tone(e)}>{r.score ?? "—"}</div>
-        <div>
-          <div className="eyebrow">БАЛЛ РИСКА / 100</div>
-          <b>{r.reasons.join(" · ") || "Признаков отклонений нет"}</b>
-        </div>
-      </div>
-      {e.fallback && <Warning text="Решение принято по резервному правилу. Своевременной оценки нет." />}
+      <Trace event={e} />
       <dl className="kv">
-        <dt>Когда</dt>
-        <dd>{stamp(e.at)}</dd>
-        <dt>Устройство</dt>
-        <dd>
-          {c.browser} · {c.os} {c.simulated ? " · имитация" : ""}
-        </dd>
         <dt>Регион</dt>
         <dd>{c.region || "Неизвестен · не влияет на балл"}</dd>
-        <dt>Доверенная история</dt>
-        <dd>{r.support} событий</dd>
+        <dt>Событий в доверенной истории</dt>
+        <dd>{r.support}</dd>
         <dt>Правило нового IP</dt>
         <dd>
           {e.op !== "login" || r.baseline === null
@@ -107,17 +90,20 @@ export function EventModal({
         <dd>{actions[e.decision]}</dd>
         <dt>Действие сайта</dt>
         <dd>{e.actual ? actions[e.actual] : "Ответ не получен"}</dd>
-        <dt>Итог</dt>
-        <dd>
-          <Pill color={tone(e)}>{outcomes[e.outcome]}</Pill>
-        </dd>
-        <dt>Профиль</dt>
-        <dd className="mono">{e.subject}</dd>
-        <dt>Сеанс</dt>
-        <dd className="mono">{e.sid}</dd>
-        <dt>Событие</dt>
-        <dd className="mono">{e.eid}</dd>
       </dl>
+      <details className="identifiers">
+        <summary>Дата и идентификаторы</summary>
+        <dl className="kv">
+          <dt>Время</dt>
+          <dd>{stamp(e.at)}</dd>
+          <dt>Профиль</dt>
+          <dd className="mono">{e.subject}</dd>
+          <dt>Сеанс</dt>
+          <dd className="mono">{e.sid}</dd>
+          <dt>Событие</dt>
+          <dd className="mono">{e.eid}</dd>
+        </dl>
+      </details>
       {children}
     </Modal>
   )
@@ -140,8 +126,8 @@ export function EventTable({
 }) {
   if (!events.length)
     return (
-      <Empty title="Здесь пока нет событий">
-        <p>После входа на учебный сайт результат появится автоматически.</p>
+      <Empty title="Нет записей">
+        <p>Проверьте фильтр или войдите на один из сайтов</p>
       </Empty>
     )
   return (
@@ -197,93 +183,11 @@ export function EventTable({
     </div>
   )
 }
-function Metric({
-  icon: Icon,
-  label,
-  count,
-  color,
-}: {
-  icon: ComponentType<{ size?: number }>
-  label: string
-  count: number
-  color: string
-}) {
-  return (
-    <section className="panel metric">
-      <div className={"square " + color}>
-        <Icon size={20} />
-      </div>
-      <div>
-        <span>{label}</span>
-        <b>{count.toLocaleString("ru-RU")}</b>
-      </div>
-    </section>
-  )
-}
-function ActivityChart({ events }: { events: Observation[] }) {
-  const now = new Date()
-  now.setMinutes(0, 0, 0)
-  const hours = Array.from({ length: 24 }, (_, i) => {
-    const h = new Date(now.valueOf() - (23 - i) * 3600000)
-    const seen = events.filter(
-      (e) => new Date(e.at) >= h && new Date(e.at).valueOf() < h.valueOf() + 3600000,
-    )
-    return {
-      h: h.getHours().toString().padStart(2, "0"),
-      n: seen.length,
-      w: seen.filter((e) => tone(e) === "amber" || tone(e) === "red").length,
-    }
-  })
-  const high = Math.ceil(Math.max(4, ...hours.map((h) => h.n)) / 4) * 4
-  const [focus, set] = useState<number>()
-  return (
-    <div className="panel chart">
-      <div className="between">
-        <h2>Активность</h2>
-        <span className="subtle row">
-          <Clock3 size={15} />
-          24 часа
-        </span>
-      </div>
-      <div className="chartLegend">
-        <span>
-          <i />
-          События
-        </span>
-        <span>
-          <i />
-          Требуют внимания
-        </span>
-      </div>
-      <div className="plot" onMouseLeave={() => set(undefined)}>
-        {[4, 3, 2, 1, 0].map((k) => (
-          <div className="guide" key={k} style={{ bottom: 25 * k + "%" }}>
-            <span>{(high * k) / 4}</span>
-          </div>
-        ))}
-        {hours.map(({ h, n, w }, i) => (
-          <div className="bar" key={i} onMouseEnter={() => set(i)}>
-            <div className="column" style={{ height: (100 * n) / high + "%" }}>
-              <div style={{ height: (n ? (100 * w) / n : 0) + "%" }} />
-            </div>
-            {i % 4 === 0 && <small>{h}:00</small>}
-            {focus === i && (
-              <span className={"hint " + (i > 16 ? "end" : "")}>
-                {h}:00 · {n} всего · {w} тревог
-              </span>
-            )}
-          </div>
-        ))}
-        {!hours.some((h) => h.n > 0) && <span className="noData">За сутки нет событий</span>}
-      </div>
-    </div>
-  )
-}
 function Links({ events, peers }: { events: Observation[]; peers: Peer[] }) {
   const { state } = useApp()
   return (
     <div className="panel links">
-      <h2>Учебные сайты</h2>
+      <h2>Подключённые сайты</h2>
       {peers.map((peer) => {
         const s = peer.site
         const latest = events.find((e) => e.site === s)
@@ -292,7 +196,7 @@ function Links({ events, peers }: { events: Observation[]; peers: Peer[] }) {
             <SiteIcon site={s} />
             <div>
               <b>{names[s]}</b>
-              <span>{s === "shop" ? "Интернет-магазин" : "Документы команды"}</span>
+              <span>{peer.policies[0].rules.mode === "active" ? "Активная защита" : "Наблюдение"}</span>
               <small>
                 {(peer.connected && !peer.paused ? "На связи" : "Нет связи") +
                   (latest ? " · " + stamp(latest.at, true) : "")}
@@ -319,9 +223,11 @@ export default function Dashboard() {
   const profile = (id: string, site: Site) => show({ id, site })
   const [notice, notify] = useState<Observation>()
   const listed = page === "events" || page === "alerts"
-  const { data, error } = useRead<{ events: Observation[]; next: number | null }>(
+  const [windowSize, period] = useState("30")
+  const { data, error } = useRead<Summary & { events: Observation[]; next: number | null }>(
     "events?site=" +
       filter +
+      (page === "overview" ? "&window=" + windowSize : "") +
       (page === "alerts" ? "&scope=alerts" : "") +
       (offsets.length ? "&before=" + offsets.at(-1) : ""),
     2500,
@@ -364,7 +270,7 @@ export default function Dashboard() {
             <X />
           </button>
         </div>
-        <div className="navLabel">Мониторинг</div>
+        <div className="navLabel">Кабинет дежурного</div>
         <nav>
           {(Object.keys(pages) as Page[]).map((k) => {
             const Icon = nav[k]
@@ -378,9 +284,7 @@ export default function Dashboard() {
           })}
         </nav>
         <div className="railMeta">
-          <ShieldCheck />
-          <b>Контур входа</b>
-          <span>Версия {state.version}</span>
+          <span>Контур входа · v{state.version}</span>
         </div>
         <div className="account">
           <span className="avatar">{user.username[0].toUpperCase()}</span>
@@ -405,10 +309,14 @@ export default function Dashboard() {
         <main className="workspace stack">
           <div className="between heading">
             <div>
-              <h1>{page === "overview" ? "Обзор защиты" : pages[page]}</h1>
-              {(listed || page === "overview" || page === "profiles") && (
-                <p>До 100 событий на странице · местное время</p>
-              )}
+              <h1>
+                {page === "overview"
+                  ? "Обзор защиты"
+                  : page === "events"
+                    ? "Журнал событий"
+                    : pages[page]}
+              </h1>
+              {(listed || page === "profiles") && <p>До 100 событий на странице · местное время</p>}
             </div>
             {(listed || ["overview", "sessions", "profiles"].includes(page)) && (
               <select
@@ -437,24 +345,8 @@ export default function Dashboard() {
           {page === "sessions" && <Sessions items={subset} profile={profile} />}
           {page === "overview" && (
             <>
-              <div className="metrics">
-                <Metric label="Всего событий" count={events.length} icon={Activity} color="blue" />
-                <Metric
-                  label="Входы"
-                  count={events.filter((e) => e.op === "login").length}
-                  icon={Fingerprint}
-                  color="green"
-                />
-                <Metric label="Тревоги" count={warnings.length} icon={ShieldAlert} color="amber" />
-                <Metric
-                  label="Запрещено"
-                  count={events.filter((e) => e.outcome === "denied").length}
-                  icon={LockKeyhole}
-                  color="red"
-                />
-              </div>
               <div className="split">
-                <ActivityChart events={events} />
+                <Graph data={data} window={windowSize} change={period} />
                 <Links events={all} peers={subset} />
               </div>
             </>
@@ -466,8 +358,8 @@ export default function Dashboard() {
                   {page === "overview"
                     ? "Последние события"
                     : page === "alerts"
-                      ? "Требуют внимания"
-                      : "Журнал событий"}
+                      ? "События для проверки"
+                      : "По времени получения"}
                 </h2>
                 {page === "overview" ? (
                   <button className="link" onClick={() => navigate("events")}>
@@ -478,7 +370,7 @@ export default function Dashboard() {
                   <div className="inputIcon search">
                     <Search />
                     <input
-                      placeholder="Поиск по журналу"
+                      placeholder="Поиск на странице"
                       value={needle}
                       onChange={(e) => search(e.target.value)}
                     />
