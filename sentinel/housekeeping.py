@@ -3,13 +3,14 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import bridge
+from . import bridge, pilot
 from .models import Access, Event, Intent, Rate, Setting, Termination, Trail
 
 
 def cleanup():
     now = timezone.now()
     cutoff = now - timedelta(days=30)
+    pilot.cleanup(now)
     for key in Intent.objects.filter(status="open", expires__lt=now).values_list("pk", flat=True)[
         :100
     ]:

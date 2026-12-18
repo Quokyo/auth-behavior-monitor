@@ -154,3 +154,70 @@ class Document(models.Model):
     body = models.TextField()
     shared = models.BooleanField(default=False)
     version = models.PositiveIntegerField(default=1)
+
+
+class PilotInvitation(models.Model):
+    """Console only. The plaintext invitation is returned once and never stored."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    digest = models.CharField(max_length=64, unique=True)
+    group = models.CharField(max_length=1)
+    research = models.ForeignKey(Research, on_delete=models.PROTECT)
+    created = models.DateTimeField(auto_now_add=True)
+    expires = models.DateTimeField()
+    study_end = models.BigIntegerField()
+    public = models.BooleanField(default=False)
+    retire_at = models.DateTimeField(null=True, db_index=True)
+
+
+class PilotEnrollment(models.Model):
+    invitation = models.ForeignKey(
+        PilotInvitation, related_name="enrollments", on_delete=models.CASCADE
+    )
+    site = models.CharField(max_length=16)
+    subject = models.UUIDField()
+    confirmed_at = models.DateTimeField(default=timezone.now)
+    version = models.CharField(max_length=16)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["site", "subject"], name="one_pilot_subject"),
+            models.UniqueConstraint(fields=["site", "invitation"], name="one_pilot_use"),
+        ]
+
+
+class PilotLabel(models.Model):
+    event = models.OneToOneField(Event, related_name="pilot_label", on_delete=models.CASCADE)
+    source = models.CharField(max_length=12)
+    revision = models.PositiveIntegerField()
+    updated = models.DateTimeField(auto_now=True)
+
+
+class PilotEntry(models.Model):
+    """Each site stores its own blind review list, including pending label deliveries."""
+
+    eid = models.UUIDField(primary_key=True)
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE)
+    at = models.DateTimeField()
+    op = models.CharField(max_length=12)
+    label = models.CharField(max_length=16, blank=True)
+    source = models.CharField(max_length=12, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    pending = models.BooleanField(default=False, db_index=True)
+    retry = models.DateTimeField(default=timezone.now)
+    attempts = models.PositiveIntegerField(default=0)
+
+
+class PilotRemoval(models.Model):
+    """Durable withdrawals on sites, outstanding deletion requests on the console."""
+
+    site = models.CharField(max_length=16)
+    subject = models.UUIDField()
+    created = models.DateTimeField(auto_now_add=True)
+    retry = models.DateTimeField(default=timezone.now)
+    attempts = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["site", "subject"], name="one_pilot_removal"),
+        ]

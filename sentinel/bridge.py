@@ -101,6 +101,8 @@ def put(name, data):
 
 
 def refresh():
+    from .pilot.participant import poll
+
     active = (
         Access.objects.filter(revoked=None, expires__gt=timezone.now())
         .select_related("user__identity")
@@ -147,6 +149,7 @@ def refresh():
             for sid in ids:
                 put("stop:" + sid, {})
         put("closed", ids)
+    poll()
     return policy
 
 
@@ -249,9 +252,14 @@ def decide(observation, subject, sid, op, valid=True, failures=0, group=""):
             require(action == "deny")
         if op == "logout":
             require(action == "allow")
+        if settings.PUBLIC and group and op == "login":
+            require(action in ("challenge", "deny"))
         return {"event": event, "actual": action, "fallback": False}
     except Unavailable, ValueError, KeyError, TypeError:
         action = rules.respond(policy["rules"] if policy else None, op, None) if valid else "deny"
+        # A site's reserve policy must never bypass the public pilot's second factor.
+        if settings.PUBLIC and group and op == "login" and action in ("allow", "notice"):
+            action = "challenge"
         return {"event": event, "actual": action, "fallback": True}
 
 
@@ -278,8 +286,12 @@ def prompt_receipt(item):
 
 
 def finish(ticket, outcome):
+    from .pilot.participant import record
+
     event = ticket["event"]
     with transaction.atomic():
+        if not record(event):
+            return
         item = enqueue("report", {**ticket, "outcome": outcome}, event["subject"])
         if item and not ticket["fallback"]:
             transaction.on_commit(lambda: prompt_receipt(item), robust=True)
@@ -300,6 +312,9 @@ def finish(ticket, outcome):
 
 
 def drain(limit=30):
+    from .pilot.participant import deliver
+
+    deliver()
     for obj in Delivery.objects.filter(retry__lte=timezone.now()).order_by("created")[:limit]:
         kind = obj.data["kind"]
         try:

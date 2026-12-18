@@ -190,6 +190,13 @@ def command(request, data):
         row = Research.objects.select_for_update().defer("journal").filter(pk=number).first()
         ensure(row, "Опыт не найден.", 404)
         if kind == "observe":
+            from .pilot import compatible
+
+            ensure(
+                compatible(row.model_digest),
+                "Сначала завершите действующий набор участников.",
+                409,
+            )
             ensure(
                 row.result.get("recounted") is True
                 and row.result.get("model_sha256") == row.model_digest,

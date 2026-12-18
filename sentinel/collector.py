@@ -12,6 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from . import research, rules, wire
 from .models import Event, Policy, Setting, Termination, Trail
+from .pilot import registry
 from .wire import as_id, exact, require
 
 
@@ -50,6 +51,7 @@ def sync(site, data):
     policy = current(site)
     require(data["version"] <= policy.version)
     state, _ = Setting.objects.select_for_update().get_or_create(name="peer:" + site)
+    online, count = registry.filter_sessions(site, online, count)
     state.data = {
         "version": max(state.data.get("version", 0), data["version"]),
         "queue": data["queue"],
@@ -82,9 +84,16 @@ def classify(site, e, at):
     prior = [{**h, "hour": wire.parse_hour(h["at"])} for h in history]
     result = rules.evaluate({**e, "hour": at.hour}, prior)
     flags = Event.objects.filter(site=site, subject=e["subject"], at__lt=at)
-    comparison = research.compare({**e, "hour": at.hour}, flags, at)
+    selected = registry.model_for(site, e["subject"]) if e["group"] else None
+    comparison = research.compare({**e, "hour": at.hour}, flags, at, selected)
     if comparison:
         result["comparison"] = comparison
+    if e["group"] and e["op"] in ("login", "read") and e["valid"]:
+        # A has no read detector. A missing model score also stays unknown.
+        if e["group"] == "A":
+            result["pilot_alert"] = result["baseline"] if e["op"] == "login" else None
+        else:
+            result["pilot_alert"] = (comparison or {}).get("alert")
     previous = flags.filter(reviewed="confirmed").order_by("-at").first()
     if previous and not flags.filter(at__gt=previous.at, outcome="verified", trusted=True).exists():
         result["score"] = max(60, result["score"])
@@ -101,10 +110,10 @@ def recommend(e, score, p):
         return "allow"
     if not e["valid"]:
         return "deny"
-    if e["group"]:
-        # Observe both research arms with the same minimum controls.
-        alert = score["baseline"] if e["group"] == "A" else score["score"] >= p["thresholds"][0]
-        return "notice" if alert else "allow"
+    if e["group"] and op in ("login", "read"):
+        # An arm cannot change access, feed its own alerts into trusted history or tip off raters.
+        # Authentication, resource authorization, session stops and fallback are separate gates.
+        return "challenge" if settings.PUBLIC and op == "login" else "allow"
     return rules.respond(p, op, score["score"])
 
 
@@ -114,6 +123,7 @@ def deleted_key(site, subject):
 
 def ingest(site, e, late):
     at = wire.parse_event(e)
+    registry.validate_event(site, e, at)
     require(not Setting.objects.filter(name=deleted_key(site, e["subject"])).exists())
     stored = Event.objects.select_for_update().filter(site=site, eid=e["eid"]).first()
     if stored:
@@ -196,6 +206,7 @@ def report(site, data):
         not fb
         and obj.observation["valid"]
         and obj.reviewed != "confirmed"
+        and obj.label != "unknown"
         and (
             outcome == "verified"
             or (outcome == "ok" and action == "allow" and obj.evaluation["score"] < 25)
@@ -243,13 +254,17 @@ def service(request, kind):
         return JsonResponse({"error": "local simulation"}, status=503)
     try:
         with transaction.atomic():
+            message = wire.decode(request.body)
+            if kind in ("forget", "label"):
+                require(not registry.model_for(site, as_id(message["subject"])))
             result = {
+                "pilot": registry.dispatch,
                 "assess": assess,
                 "report": report,
                 "sync": sync,
                 "label": label,
                 "forget": forget,
-            }[kind](site, wire.decode(request.body))
+            }[kind](site, message)
             raw = wire.encode(result)
     except ValueError, TypeError, KeyError, OverflowError, Event.DoesNotExist:
         return JsonResponse({"error": "invalid message"}, status=400)

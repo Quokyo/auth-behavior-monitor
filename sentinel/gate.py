@@ -26,6 +26,7 @@ from .identity import (
     verify_otp,
 )
 from .models import Access, Intent, Profile, Rate, Setting, Trail
+from .pilot.lifecycle import allowed
 
 
 def register(request, data):
@@ -37,7 +38,9 @@ def register(request, data):
     ensure(not settings.PUBLIC, "Регистрация закрыта", 403)
     fields = enroll_seed(request, username, data["otp"]) if data.get("otp") else {}
     if settings.ROLE == "office":
-        fields["extra"] = {"role": "member" if Profile.objects.exists() else "editor"}
+        fields["extra"] = {
+            "role": "member" if Profile.objects.filter(group="").exists() else "editor"
+        }
     user = create(username, password, owner=owner, **fields)
     request.session.pop("enroll", None)
     if owner:
@@ -60,12 +63,14 @@ def login(request, data):
     if not user:
         if settings.ROLE != "console":
             p = Profile.objects.filter(user__username=username).first()
+            if p and not allowed(p):
+                raise Problem("Проверьте логин и пароль", 401)
             if p or not settings.PUBLIC:
                 subject = (
                     p.subject if p else uuid.UUID(bridge.digest("unknown", username), version=4)
                 )
                 ticket = bridge.decide(
-                    get_fp(request),
+                    bridge.fingerprint(request) if p and p.group else get_fp(request),
                     subject,
                     uuid.uuid4(),
                     "login",
@@ -84,6 +89,9 @@ def login(request, data):
         Trail.objects.create(verb="login", actor=username)
         result = {"message": "Вход выполнен"}
     else:
+        ensure(allowed(user.identity), "Приём данных завершён. Вы можете отозвать согласие.", 403)
+        if user.identity.group:
+            request.session.pop("scenario", None)
 
         def start(ticket, profile):
             attach(request, user, ticket["event"]["sid"], get_fp(request))
@@ -96,9 +104,15 @@ def login(request, data):
 
 
 def locked_user(user):
-    locked = User.objects.select_for_update().get(pk=user.pk)
-    ensure(locked.is_active and locked.password == user.password, "Учётные данные изменились", 403)
-    return Profile.objects.select_for_update().get(user=locked)
+    locked = User.objects.select_for_update().filter(pk=user.pk).first()
+    ensure(
+        locked and locked.is_active and locked.password == user.password,
+        "Учётные данные изменились",
+        403,
+    )
+    profile = Profile.objects.select_for_update().get(user=locked)
+    ensure(allowed(profile), "Участие завершено.", 403)
+    return profile
 
 
 def protected(request, data, op, perform, user=None, failures=0):
@@ -178,7 +192,7 @@ def protected(request, data, op, perform, user=None, failures=0):
                     if not data.get("otp")
                     else "Нужен новый действующий код"
                 )
-                return {"challenge": True, "message": msg, "fallback": ticket["fallback"]}
+                return reply(ticket, {"challenge": True, "message": msg})
         try:
             with transaction.atomic():
                 result = perform(ticket, profile)
@@ -188,14 +202,20 @@ def protected(request, data, op, perform, user=None, failures=0):
         intent.status = "done"
         intent.save(update_fields=["status"])
         bridge.finish(ticket, "verified" if action == "challenge" else "ok")
-        return {**result, "decision": action, "fallback": ticket["fallback"]}
+        return reply(ticket, result if profile.group else {**result, "decision": action})
+
+
+def reply(ticket, result):
+    if ticket["event"].get("group"):
+        return result
+    return {**result, "fallback": ticket["fallback"]}
 
 
 def reject(intent, outcome, message):
     intent.status = "denied"
     intent.save(update_fields=["status"])
     bridge.finish(intent.ticket, outcome)
-    return {"error": message, "status": 403, "fallback": intent.ticket["fallback"]}
+    return reply(intent.ticket, {"error": message, "status": 403})
 
 
 def logout(request):

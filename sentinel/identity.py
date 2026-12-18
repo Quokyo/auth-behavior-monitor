@@ -131,11 +131,15 @@ def enrollment(request, data):
         username = request.user.username
     else:
         ensure(settings.ROLE != "console" or setup_allowed(), "Регистрация закрыта", 403)
+        if settings.PUBLIC:
+            from .pilot.lifecycle import available
+
+            ensure(available(), "Набор участников закрыт.", 403)
         username = name(data.get("username"))
     throttle("enroll:" + request.META["REMOTE_ADDR"], 20)
     secret = pyotp.random_base32()
     request.session["enroll"] = {
-        "username": username,
+        "alias": bridge.digest("enrollment", username),
         "seed": seal(secret),
         "until": time.time() + 600,
     }
@@ -152,7 +156,8 @@ def enrollment(request, data):
 def enroll_seed(request, username, code):
     item = request.session.get("enroll") or {}
     ensure(
-        item.get("username") == username and item.get("until", 0) >= time.time(),
+        item.get("alias") == bridge.digest("enrollment", username)
+        and item.get("until", 0) >= time.time(),
         "Запросите новый QR-код",
     )
     tick = match(unseal(item["seed"]), code)
@@ -194,8 +199,12 @@ def attach(request, user, sid, fp):
 def session(request, required=True):
     request.access = None
     if request.user.is_authenticated:
+        from .pilot.lifecycle import allowed
+
         sid = request.session.get("access")
         now = timezone.now()
+        if settings.ROLE != "console" and not allowed(request.user.identity):
+            Access.objects.filter(user=request.user, revoked=None).update(revoked=now)
         active = Access.objects.filter(user=request.user, sid=sid, revoked=None, expires__gt=now)
         obj = active.first()
         if obj:
@@ -210,6 +219,9 @@ def session(request, required=True):
 
 
 def recheck(request):
+    from .pilot.lifecycle import allowed
+
+    ensure(settings.ROLE == "console" or allowed(request.user.identity), "Участие завершено.", 403)
     ensure(
         Access.objects.select_for_update()
         .filter(user=request.user, sid=request.access.sid, revoked=None, expires__gt=timezone.now())
@@ -220,7 +232,10 @@ def recheck(request):
 
 
 def describe(request):
+    from .pilot.lifecycle import configuration
+
     info = {
+        "pilot": configuration(),
         "service": settings.ROLE,
         "remote": settings.PUBLIC,
         "origins": settings.ORIGINS,

@@ -16,7 +16,7 @@ from .rules import OPS
 DEVICE = ("desktop", "phone", "tablet", "unknown")
 OS = ("Windows", "macOS", "Android", "iOS", "Linux", "unknown")
 BROWSER = ("Firefox", "Safari", "Chrome", "Edge", "Opera", "Yandex", "unknown")
-KINDS = ("assess", "report", "sync", "forget", "label")
+KINDS = ("assess", "report", "sync", "forget", "label", "pilot")
 OUTCOMES = ("ok", "rejected", "denied", "waiting", "verified", "expired", "closed", "forbidden")
 
 
