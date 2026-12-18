@@ -125,11 +125,13 @@ def verify(request, kind):
         or abs(int(when) - time.time()) > 60
     ):
         return None
-    if not re.fullmatch("[0-9a-f]{64}", sig) or not hmac.compare_digest(
-        sig, sign(key, site, kind, when, request.body)
-    ):
+    if not re.fullmatch("[0-9a-f]{64}", sig):
         return None
-    return key, site, when, sig
+    # During rotation only the console accepts the previous secret for this exact site.
+    for candidate in (key, settings.PREVIOUS_KEYS.get(site)):
+        if candidate and hmac.compare_digest(sig, sign(candidate, site, kind, when, request.body)):
+            return candidate, site, when, sig
+    return None
 
 
 def parse_hour(at):

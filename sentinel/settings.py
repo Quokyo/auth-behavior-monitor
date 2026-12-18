@@ -13,7 +13,27 @@ ROLE = os.getenv("ABM_ROLE", "console")
 if ROLE not in ("console", "shop", "office"):
     raise ImproperlyConfigured("ABM_ROLE")
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
-PUBLIC = os.getenv("ABM_PUBLIC", "0") == "1"
+
+
+def flag(variable):
+    value = os.getenv(variable, "0")
+    if value not in ("0", "1"):
+        raise ImproperlyConfigured(variable + " должен быть 0 или 1")
+    return value == "1"
+
+
+PUBLIC = flag("ABM_PUBLIC")
+PILOT_OPEN = flag("ABM_PILOT_OPEN")
+CONTACT = os.getenv("ABM_CONTACT", "").strip()
+try:
+    PILOT_END = int(os.getenv("ABM_PILOT_END", "0"))
+except ValueError as exc:
+    raise ImproperlyConfigured("ABM_PILOT_END задаётся в секундах Unix") from exc
+if PILOT_OPEN and (
+    not 4 <= len(CONTACT) <= 200 or not CONTACT.isprintable() or not 1 <= PILOT_END <= 253402300799
+):
+    raise ImproperlyConfigured("До открытия укажите публичный контакт и дату окончания пилота")
+
 HOME = Path(
     os.environ.get("ABM_HOME", Path.home() / ".local" / "share" / "auth-behavior-monitor")
 ).resolve()
@@ -70,7 +90,17 @@ def key(label):
 
 SECRET_KEY = key(ROLE + "_secret")
 SITE_KEYS = {s: key(s + "_key") for s in ("shop", "office") if ROLE in ("console", s)}
-if len(set([SECRET_KEY, *SITE_KEYS.values()])) != 1 + len(SITE_KEYS):
+PREVIOUS_KEYS = {}
+for site in SITE_KEYS:
+    label = f"ABM_{site.upper()}_PREVIOUS_KEY"
+    previous = os.getenv(label, "")
+    if previous:
+        if ROLE != "console" or not PUBLIC or len(previous) < 48:
+            raise ImproperlyConfigured("Проверьте прежний ключ " + label)
+        PREVIOUS_KEYS[site] = previous
+del previous
+keys = [SECRET_KEY, *SITE_KEYS.values(), *PREVIOUS_KEYS.values()]
+if len(set(keys)) != len(keys):
     raise ImproperlyConfigured("Ключи должны быть различны")
 DEBUG = False
 ALLOWED_HOSTS = [urlsplit(ORIGINS[ROLE]).hostname]
