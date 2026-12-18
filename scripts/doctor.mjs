@@ -131,7 +131,7 @@ export function validProfile(id, profiles, tasks) {
     present(new URL("./" + module + ".py", import.meta.url)) &&
     p.subProcess === (id === "03") &&
     p.console === (id === "03" ? "integratedTerminal" : "internalConsole") &&
-    same(p.args ?? [], { "04": ["--seed", "224"], "05": ["--pilot-demo"] }[id] ?? []) &&
+    same(p.args ?? [], { "04": ["--seed", "224", "--brief"], "05": ["--pilot-demo"] }[id] ?? []) &&
     before?.command === "node" &&
     same(before.args, ["scripts/studio.mjs", "prepare"]) &&
     (id !== "05" ||

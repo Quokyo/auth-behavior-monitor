@@ -174,3 +174,47 @@ def test_all_thresholds_are_monotone_and_in_range():
 def test_invalid_seed(seed):
     with pytest.raises(ValueError):
         run(seed)
+
+
+def test_defense_summary_keeps_full_export_and_default_json(result, monkeypatch, capsys, tmp_path):
+    from scripts import experiment
+
+    report, artifact, rows = result
+
+    def repeat(seed, revision):
+        assert seed == 224
+        return result
+
+    monkeypatch.setattr(experiment, "run", repeat)
+    monkeypatch.setattr(sys, "argv", ["experiment", "--revision", "test"])
+    experiment.main()
+    assert json.loads(capsys.readouterr().out) == report
+
+    journal, model = tmp_path / "report.json", tmp_path / "model.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "experiment",
+            "--brief",
+            "--seed",
+            "224",
+            "--revision",
+            "test",
+            "--output",
+            str(journal),
+            "--model",
+            str(model),
+        ],
+    )
+    experiment.main()
+    text = capsys.readouterr().out
+    assert "Протокол 1 · зерно 224" in text
+    assert "7 440 событий" in text and "240 аккаунтов" in text
+    assert "Подбор на валидации" in text and "Допуск на отдельной группе" not in text
+    assert "0/360" in text and "Пересчёт показателей по журналу совпал" in text
+    assert len(text.splitlines()) <= 16 and max(map(len, text.splitlines())) <= 90
+    median = next(line for line in text.splitlines() if "Задержка при смене" in line)
+    assert "—" in median
+    assert json.loads(journal.read_text("utf-8")) == {"result": report, "rows": rows}
+    assert json.loads(model.read_text("utf-8")) == artifact

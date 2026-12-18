@@ -101,7 +101,7 @@
       "subProcess": false,
       "console": "internalConsole",
       "internalConsoleOptions": "openOnSessionStart",
-      "args": ["--seed", "224"]
+      "args": ["--seed", "224", "--brief"]
     },
     {
       "name": "05 · Показать участие и отзыв согласия",

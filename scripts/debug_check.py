@@ -128,7 +128,7 @@ def prepare(directory, profile, env):
     if os.name == "nt":
         launch.update(windows)
     module = {"02": "scripts.lesson", "04": "scripts.experiment"}.get(profile, "scripts.studio")
-    args = {"04": ["--seed", "224"], "05": ["--pilot-demo"]}.get(profile, [])
+    args = {"04": ["--seed", "224", "--brief"], "05": ["--pilot-demo"]}.get(profile, [])
     python = directory / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     subdir = ".local/rehearsal" if profile == "05" else ".local/studio/data"
     require(
@@ -685,12 +685,13 @@ def experiment(dap, configuration):
     dap.launch(configuration)
     require(dap.wait("event", "exited", 240)["exitCode"] == 0, "Experiment failed")
     dap.disconnect()
-    result = json.loads(dap.experiment_output)
+    text = dap.experiment_output
     require(
-        result["protocol"] == 1
-        and result["seed"] == 224
-        and result["recounted"] is True
-        and result["splits"]["test"]["events"] == 7440,
+        "Протокол 1 · зерно 224" in text
+        and "7 440 событий · 240 аккаунтов" in text
+        and "Пересчёт показателей по журналу совпал." in text
+        and re.search(r"Ложные тревоги при входе +\d+/1800 .* +\d+/1800 ", text)
+        and len(text.splitlines()) <= 16,
         "Wrong synthetic experiment",
     )
     print("PASS 04: protocol 1, seed 224, 7440 test events, independent recount", flush=True)

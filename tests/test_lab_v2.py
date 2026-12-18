@@ -258,3 +258,24 @@ def test_control_reproduces_original_holdout_counts(result):
     assert (expected["credentials"]["detected"], expected["session"]["detected"]) == (634, 775)
     with pytest.raises(ValueError, match="reference_sha256"):
         audit.verify({**report, "reference_sha256": "0" * 64}, rows)
+
+
+def test_brief_report_explains_admission_separately_from_test(result):
+    from scripts.experiment import brief
+
+    report, _, _ = result
+    text = brief(report)
+    assert "Протокол 2 · зерно 8601" in text
+    assert "8 928 событий" in text and "288 аккаунтов" in text
+    assert "вход 15" in text and "чтение 70" in text
+    assert "Допуск на отдельной группе не пройден" in text
+    assert "Подбор на валидации" not in text
+    for group in ("A", "B"):
+        for name in ("login", "read", "credentials", "session"):
+            item = report["ab"][group][name]
+            assert f"{item.get('false', item.get('detected'))}/{item['total']}" in text
+    assert "0 с" in text and "—" in text
+    assert "не блокирует" in text
+    assert len(text.splitlines()) <= 16 and max(map(len, text.splitlines())) <= 90
+    failed = brief({**report, "recounted": False})
+    assert "Пересчёт показателей по журналу совпал" not in failed
