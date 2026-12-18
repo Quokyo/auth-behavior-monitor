@@ -1,0 +1,255 @@
+.pad {
+  padding: 23px;
+}
+.pad > p,
+.pad .sessionLine p,
+.auditItem p,
+.profileRow p {
+  font-size: 13px;
+  font-weight: 540;
+}
+.pad > h2,
+.pad > .between h2 {
+  line-height: 1.35;
+}
+.reviewForm {
+  margin-top: 22px;
+  gap: 14px;
+}
+.reviewForm textarea {
+  min-height: 74px;
+}
+.reviewNote {
+  border-left: 3px solid var(--line);
+  padding-left: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.reviewNote small {
+  display: block;
+  margin: 4px 0;
+}
+.segmented,
+.chooseSites,
+.thresholds,
+.profileRow,
+.auditItem,
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.segmented {
+  background: var(--bg);
+  border-radius: 11px;
+  padding: 4px;
+  gap: 2px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.segmented button {
+  padding: 9px 13px;
+  border-radius: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.segmented .on {
+  background: white;
+  color: var(--accent);
+  box-shadow: 0 1px 5px #21315a17;
+}
+.chooseSites button {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  flex: 1;
+  background: #fff;
+  justify-content: flex-start;
+  padding: 18px 22px;
+  gap: 12px;
+  text-align: left;
+}
+.chooseSites button.picked {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--tint);
+}
+.chooseSites button > div {
+  flex: 1;
+}
+.chooseSites button > div > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--sub);
+  margin-top: 3px;
+}
+.chooseSites .badgeIcon {
+  width: 37px;
+  height: 37px;
+  border-radius: 12px;
+}
+.thresholds label {
+  font-size: 12px;
+  flex: 1;
+  max-width: 200px;
+}
+.thresholds input {
+  padding: 8px 11px;
+  font-size: 14px;
+}
+.policyTable {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.policyTable th,
+.policyTable td {
+  padding: 9px 8px;
+  font-size: 12px;
+}
+.policyTable th {
+  border-top: none;
+}
+.policyTable tr > *:first-child {
+  padding-left: 16px;
+}
+.policyTable tr > *:last-child {
+  background-color: #fffaef;
+}
+.policyTable select {
+  width: 100%;
+  min-width: 105px;
+  border-radius: 7px;
+  border-color: transparent;
+  font-size: 12px;
+  padding: 8px 4px;
+  letter-spacing: -0.02em;
+}
+.act.deny {
+  color: #bb273c;
+  background: #ffedf0;
+}
+.act.challenge {
+  color: #934c0d;
+  background: #fff3dc;
+}
+.act.notice {
+  color: #3659c9;
+  background: #edf2ff;
+}
+.act.allow {
+  color: #0a775e;
+  background: #e6f7f1;
+}
+.auditItem {
+  font-size: 13px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.auditItem > p:not(:empty) {
+  flex-basis: 100%;
+}
+.auditItem code {
+  font-size: 11px;
+  color: var(--sub);
+}
+.profileRow {
+  display: grid;
+  grid-template-columns: 37px 2fr repeat(3, 1fr) 22px;
+  text-align: left;
+  gap: 14px;
+  padding: 13px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.profileRow .badgeIcon {
+  width: 37px;
+  height: 37px;
+}
+.profileRow:hover {
+  background: #f8faff;
+}
+.pager {
+  justify-content: flex-end;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.rail nav button {
+  min-height: 42px;
+}
+.rail nav button:nth-child(6) {
+  margin-top: 22px;
+  position: relative;
+}
+.rail nav button:nth-child(6):before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 8px;
+  right: 8px;
+  height: 1px;
+  background: #ffffff1a;
+}
+.attention {
+  position: fixed;
+  z-index: 31;
+  right: 22px;
+  bottom: 20px;
+  align-items: center;
+  justify-content: flex-start;
+  max-width: calc(100vw - 44px);
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 45px #17254820;
+  padding: 16px;
+  border-radius: 14px;
+  gap: 16px;
+}
+.attention p {
+  font-size: 12px;
+  font-weight: 560;
+}
+.attention > svg:first-child {
+  color: #cd6622;
+}
+@media (max-width: 770px) {
+  .pad {
+    padding: 17px;
+  }
+  .chooseSites {
+    flex-wrap: wrap;
+  }
+  .chooseSites button {
+    padding: 13px 16px;
+    flex-basis: 100%;
+  }
+  .thresholds {
+    gap: 9px;
+    align-items: flex-end;
+  }
+  .thresholds label {
+    font-size: 11px;
+  }
+  .profileRow {
+    grid-template-columns: 35px 2fr 1fr 15px;
+    gap: 8px;
+    padding: 11px 1px;
+  }
+  .profileRow div:nth-child(n + 4) {
+    display: none;
+  }
+  .profileRow p {
+    font-size: 11px;
+  }
+  .segmented button {
+    padding-inline: 9px;
+  }
+  .pager {
+    gap: 9px;
+    padding: 14px 10px;
+    justify-content: space-between;
+  }
+}

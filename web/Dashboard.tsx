@@ -1,4 +1,16 @@
-import { useState, type ReactNode, type ComponentType } from "react"
+import {
+  Admin,
+  Audit,
+  HistoryView,
+  Policies,
+  Profiles,
+  Review,
+  Sessions,
+  type Control,
+  type Peer,
+} from "./Control"
+import { Monitor, Users, SlidersHorizontal, ClipboardList, Settings2 } from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode, type ComponentType } from "react"
 import {
   Activity,
   ArrowUpRight,
@@ -22,9 +34,27 @@ import { Brand, Logout, Mode } from "./main"
 import { Modal, useApp, useRead, Warning } from "./client"
 import { actions, names, operations, outcomes, stamp, tone, type Site, type Observation } from "./types"
 
-const pages = { overview: "Обзор", events: "События", alerts: "Тревоги" }
+const pages = {
+  overview: "Обзор",
+  events: "События",
+  alerts: "Тревоги",
+  sessions: "Сеансы",
+  profiles: "Профили",
+  policy: "Правила",
+  audit: "Аудит",
+  admin: "Настройки",
+}
 type Page = keyof typeof pages
-const nav = { overview: LayoutDashboard, events: FileClock, alerts: BellRing }
+const nav = {
+  overview: LayoutDashboard,
+  events: FileClock,
+  alerts: BellRing,
+  sessions: Monitor,
+  profiles: Users,
+  policy: SlidersHorizontal,
+  audit: ClipboardList,
+  admin: Settings2,
+}
 export function SiteIcon({ site }: { site: Site }) {
   return <span className={"badgeIcon " + site}>{site === "shop" ? <Box /> : <BriefcaseBusiness />}</span>
 }
@@ -249,12 +279,13 @@ function ActivityChart({ events }: { events: Observation[] }) {
     </div>
   )
 }
-function Links({ events }: { events: Observation[] }) {
+function Links({ events, peers }: { events: Observation[]; peers: Peer[] }) {
   const { state } = useApp()
   return (
     <div className="panel links">
       <h2>Учебные сайты</h2>
-      {(["shop", "office"] as const).map((s) => {
+      {peers.map((peer) => {
+        const s = peer.site
         const latest = events.find((e) => e.site === s)
         return (
           <a key={s} href={state.origins[s]} target="_blank" rel="noreferrer" className="siteLink">
@@ -262,7 +293,10 @@ function Links({ events }: { events: Observation[] }) {
             <div>
               <b>{names[s]}</b>
               <span>{s === "shop" ? "Интернет-магазин" : "Документы команды"}</span>
-              <small>{latest ? "Последнее · " + stamp(latest.at, true) : "Открыть сайт"}</small>
+              <small>
+                {(peer.connected && !peer.paused ? "На связи" : "Нет связи") +
+                  (latest ? " · " + stamp(latest.at, true) : "")}
+              </small>
             </div>
             <ArrowUpRight size={18} />
           </a>
@@ -273,13 +307,35 @@ function Links({ events }: { events: Observation[] }) {
 }
 export default function Dashboard() {
   const { state, online, updated } = useApp()
-  const { data, error } = useRead<{ events: Observation[] }>("events", 2500)
+
   const [page, go] = useState<Page>("overview")
   const [filter, select] = useState(""),
     [needle, search] = useState("")
   const [selected, choose] = useState<Observation>(),
     [mobile, toggle] = useState(false)
+  const { data: info, error: infoError } = useRead<Control>("control", 3500)
+  const [offsets, paginate] = useState<number[]>([])
+  const [focus, show] = useState<{ id: string; site: Site }>()
+  const profile = (id: string, site: Site) => show({ id, site })
+  const [notice, notify] = useState<Observation>()
+  const listed = page === "events" || page === "alerts"
+  const { data, error } = useRead<{ events: Observation[]; next: number | null }>(
+    "events?site=" +
+      filter +
+      (page === "alerts" ? "&scope=alerts" : "") +
+      (offsets.length ? "&before=" + offsets.at(-1) : ""),
+    2500,
+  )
   const all = data?.events || []
+  const subset = info?.sites.filter((s) => !filter || s.site === filter) || []
+  const active = all.find((e) => e.eid === selected?.eid && selected.site === e.site) || selected
+  const head = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!data || offsets.length || page === "alerts") return
+    const n = data.events.find((e) => ["red", "amber"].includes(tone(e)) && e.review === "new")
+    if (n && head.current !== undefined && head.current !== n.eid && !selected) notify(n)
+    head.current = n?.eid || ""
+  }, [data, page, selected, offsets])
   const events = all.filter((e) => !filter || e.site === filter)
   const warnings = events.filter((e) => ["red", "amber"].includes(tone(e)))
   const shown = (page === "alerts" ? warnings : events).filter((e) =>
@@ -290,6 +346,9 @@ export default function Dashboard() {
   )
   function navigate(p: Page) {
     go(p)
+    paginate([])
+    notify(undefined)
+    head.current = undefined
     toggle(false)
     search("")
     window.scrollTo(0, 0)
@@ -347,15 +406,35 @@ export default function Dashboard() {
           <div className="between heading">
             <div>
               <h1>{page === "overview" ? "Обзор защиты" : pages[page]}</h1>
-              <p>До 100 последних событий · местное время</p>
+              {(listed || page === "overview" || page === "profiles") && (
+                <p>До 100 событий на странице · местное время</p>
+              )}
             </div>
-            <select value={filter} onChange={(e) => select(e.target.value)} aria-label="Выбрать сайт">
-              <option value="">Все сайты</option>
-              <option value="shop">Модуль</option>
-              <option value="office">Бюро</option>
-            </select>
+            {(listed || ["overview", "sessions", "profiles"].includes(page)) && (
+              <select
+                value={filter}
+                onChange={(e) => {
+                  select(e.target.value)
+                  paginate([])
+                  head.current = undefined
+                }}
+                aria-label="Выбрать сайт"
+              >
+                <option value="">Все сайты</option>
+                {info?.sites.map((item) => (
+                  <option key={item.site} value={item.site}>
+                    {names[item.site]}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-          <Warning text={error} />
+          <Warning text={error || infoError} />
+          {info && page === "policy" && <Policies items={info.sites} />}
+          {info && page === "admin" && <Admin info={info} />}
+          {info && page === "audit" && <Audit logs={info.audit} />}
+          {page === "profiles" && <Profiles events={events} profile={profile} />}
+          {page === "sessions" && <Sessions items={subset} profile={profile} />}
           {page === "overview" && (
             <>
               <div className="metrics">
@@ -376,44 +455,91 @@ export default function Dashboard() {
               </div>
               <div className="split">
                 <ActivityChart events={events} />
-                <Links events={all} />
+                <Links events={all} peers={subset} />
               </div>
             </>
           )}
-          <section className="panel events">
-            <div className="between panelHead">
-              <h2>
-                {page === "overview"
-                  ? "Последние события"
-                  : page === "alerts"
-                    ? "Требуют внимания"
-                    : "Журнал событий"}
-              </h2>
-              {page === "overview" ? (
-                <button className="link" onClick={() => navigate("events")}>
-                  Все события
-                  <ChevronRight />
-                </button>
-              ) : (
-                <div className="inputIcon search">
-                  <Search />
-                  <input
-                    placeholder="Поиск по журналу"
-                    value={needle}
-                    onChange={(e) => search(e.target.value)}
-                  />
+          {(listed || page === "overview") && (
+            <section className="panel events">
+              <div className="between panelHead">
+                <h2>
+                  {page === "overview"
+                    ? "Последние события"
+                    : page === "alerts"
+                      ? "Требуют внимания"
+                      : "Журнал событий"}
+                </h2>
+                {page === "overview" ? (
+                  <button className="link" onClick={() => navigate("events")}>
+                    Все события
+                    <ChevronRight />
+                  </button>
+                ) : (
+                  <div className="inputIcon search">
+                    <Search />
+                    <input
+                      placeholder="Поиск по журналу"
+                      value={needle}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+              <EventTable events={page === "overview" ? shown.slice(0, 6) : shown} choose={choose} />
+              {listed && (data?.next || offsets.length > 0) && (
+                <div className="pager">
+                  <button
+                    className="secondary"
+                    disabled={!offsets.length}
+                    onClick={() => paginate(offsets.slice(0, -1))}
+                  >
+                    Новее
+                  </button>
+                  <span>Страница {offsets.length + 1}</span>
+                  <button
+                    className="secondary"
+                    disabled={!data?.next}
+                    onClick={() => {
+                      if (data?.next) paginate([...offsets, data.next])
+                    }}
+                  >
+                    Старее
+                  </button>
                 </div>
               )}
-            </div>
-            <EventTable events={page === "overview" ? shown.slice(0, 6) : shown} choose={choose} />
-          </section>
+            </section>
+          )}
         </main>
       </div>
-      {selected && (
-        <EventModal
-          e={all.find((e) => e.eid === selected.eid && e.site === selected.site) || selected}
-          close={() => choose(undefined)}
-        />
+      {active && (
+        <EventModal e={active} close={() => choose(undefined)}>
+          {info && <Review event={active} info={info} />}
+        </EventModal>
+      )}
+      {focus && <HistoryView {...focus} close={() => show(undefined)} choose={choose} />}
+      {notice && !active && (
+        <div className="attention row">
+          <ShieldAlert />
+          <button
+            onClick={() => {
+              choose(notice)
+              notify(undefined)
+            }}
+          >
+            <div>
+              <b>
+                {names[notice.site]} · {operations[notice.op]}
+              </b>
+              <p>
+                {notice.fallback ? "Резервный режим" : "Риск " + notice.evaluation.score + " из 100"} ·{" "}
+                {outcomes[notice.outcome]}
+              </p>
+            </div>
+          </button>
+          <button className="icon" aria-label="Скрыть" onClick={() => notify(undefined)}>
+            <X />
+          </button>
+        </div>
       )}
     </div>
   )

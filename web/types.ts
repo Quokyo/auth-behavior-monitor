@@ -35,6 +35,8 @@ export type Observation = {
   outcome: string
   version: number
   fallback: boolean
+  trusted: boolean
+  label: string
   review: string
   evaluation: {
     score: number | null
