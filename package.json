@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build web --base=/assets/ --outDir=../dist --emptyOutDir",
+    "build": "node scripts/check_paths.mjs && tsc --noEmit && vite build web --base=/assets/ --outDir=../dist --emptyOutDir",
     "tauri": "tauri",
     "check": "tsc --noEmit",
     "setup": "node scripts/studio.mjs install",

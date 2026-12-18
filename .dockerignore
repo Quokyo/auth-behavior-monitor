@@ -3,6 +3,9 @@
 !package.json
 !package-lock.json
 !tsconfig.json
+!scripts/
+scripts/**
+!scripts/check_paths.mjs
 !web/
 !web/**
 !run.py

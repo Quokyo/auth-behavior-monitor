@@ -3,6 +3,7 @@ WORKDIR /work
 COPY package.json package-lock.json ./
 RUN npm ci --no-fund --no-audit
 COPY tsconfig.json .
+COPY scripts/check_paths.mjs ./scripts/
 COPY web/ ./web/
 RUN npm run build
 

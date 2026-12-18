@@ -47,6 +47,7 @@ def workspace(directory):
         ".vscode/tasks.json",
         "scripts/studio.mjs",
         "scripts/studio_hash.mjs",
+        "scripts/check_paths.mjs",
         "scripts/studio.py",
         "scripts/lesson.py",
         "scripts/experiment.py",

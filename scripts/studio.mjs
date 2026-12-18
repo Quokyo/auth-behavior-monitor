@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { checkPaths } from "./check_paths.mjs"
 import { hash, matches, packageHash, webHash } from "./studio_hash.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -12,7 +13,6 @@ const python = join(root, ".venv", windows ? "Scripts/python.exe" : "bin/python"
 const cache = join(root, ".local", "studio")
 const action = process.argv[2] || "prepare"
 process.chdir(root)
-mkdirSync(cache, { recursive: true, mode: 0o700 })
 const env = { ...process.env, PYTHONUTF8: "1", PYTHONNOUSERSITE: "1" }
 for (const name in env) if (name.startsWith("ABM_")) delete env[name]
 delete env.PYTHONPATH
@@ -65,6 +65,7 @@ function preparePython() {
   }
 }
 function build() {
+  mkdirSync(cache, { recursive: true, mode: 0o700 })
   const modules = join(root, "node_modules", ".abm-deps")
   const packages = packageHash()
   if (
@@ -87,6 +88,7 @@ try {
     throw Error("Для проекта выбрана версия Node.js 24.")
   if (!["install", "prepare", "start", "test", "lesson", "pilot", "guide"].includes(action))
     throw Error("Неизвестный режим")
+  checkPaths(action)
   preparePython()
   if (action === "lesson") run(python, ["-m", "scripts.lesson"])
   else if (action === "guide") run(python, ["-S", "-m", "scripts.guide"])
