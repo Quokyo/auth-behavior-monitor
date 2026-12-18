@@ -1,9 +1,13 @@
 asgiref==3.14.0
     # via django
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+    # via cryptography
 cloudpickle==3.1.3
     # via joblib
 colorama==0.4.6 ; sys_platform == 'win32'
     # via qrcode
+cryptography==51.0.1
+    # via -r requirements.in
 django==5.2.20
     # via -r requirements.in
 joblib==1.6.0
@@ -15,6 +19,8 @@ numpy==2.5.5
     #   -r requirements.in
     #   scikit-learn
     #   scipy
+pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
 pyotp==2.12.5
     # via -r requirements.in
 qrcode==8.3.1

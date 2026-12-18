@@ -112,3 +112,15 @@ class Rate(models.Model):
     token = models.CharField(max_length=64, primary_key=True)
     window = models.DateTimeField(default=timezone.now)
     count = models.PositiveIntegerField(default=0)
+
+
+class Intent(models.Model):
+    """Short-lived server-side binding between proof, session, decision and operation."""
+
+    key = models.UUIDField(primary_key=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    binding = models.CharField(max_length=64)
+    expires = models.DateTimeField()
+    ticket = models.JSONField()
+    status = models.CharField(max_length=12, default="open")
+    tries = models.PositiveIntegerField(default=0)
