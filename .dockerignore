@@ -11,6 +11,7 @@
 !sentinel/**/
 !sentinel/**/*.py
 !sentinel/*.py
+!sentinel/lab/v2/reference.json
 !deploy/
 !deploy/entrypoint.py
 **/.env*

@@ -1,19 +1,16 @@
 """Account-wise cross-fitting, complete/incomplete training views and fixed controls."""
 
-import hashlib
-
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import GroupKFold
 
-from ..experiment import canonical, materialize, verify_export
+from ..experiment import verify_export
 from ..features import COLD, COLUMNS, NOISE, PROFILE, augmented, group
-from ..generator import accounts as first_accounts
+from ..inference import point, raw_score
 from ..training import (
     MAX_DEPTH,
     MIN_LEAF,
     TREES,
-    fit,
     fit_groups,
     matrix,
     points,
@@ -26,21 +23,6 @@ from .scoring import FORMAT
 FOLDS = 5
 NAMES = ("B", "grouped")
 ENTRY = {"B": "entry_raw", "grouped": "grouped_entry_raw"}
-REFERENCE = "ba1c594224d5f8e188364c51d1942368dbbaf506cdd4d9be07b6fbba436e002e"
-
-
-def frozen():
-    """Reconstruct only the published v1 winner on its own original training set."""
-    users = list(first_accounts(224, "train"))
-    clusters, _ = fit_groups(users)
-    rows = list(materialize(users, clusters))
-    estimator, columns = fit("rf", rows, clusters, 224)
-    winner = {"engine": "rf", "threshold": 65, "eligible": True}
-    trees = portable(estimator, columns, clusters, winner)
-    trees["seed"] = 224
-    if hashlib.sha256(canonical(trees)).hexdigest() != REFERENCE:
-        raise ValueError("Не удалось воспроизвести замороженную модель первого опыта")
-    return estimator, columns
 
 
 def fit_rf(rows, columns, seed):
@@ -146,11 +128,9 @@ def score(rows, models, reference=None):
             raw = points(forest, matrix(selected, columns))
             for row, value in zip(selected, raw, strict=True):
                 row["scores"][name] = int(value)
-    if reference:
-        forest, columns = reference
-        raw = points(forest, matrix(rows, columns))
-        for row, value in zip(rows, raw, strict=True):
-            row["scores"]["frozen"] = int(value)
+    if reference is not None:
+        for row in rows:
+            row["scores"]["frozen"] = point(raw_score(reference, row["features"]))
 
 
 def export(models, name, clusters, thresholds, seed, tuning):

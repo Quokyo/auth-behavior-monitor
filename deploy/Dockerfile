@@ -18,7 +18,7 @@ COPY --from=ui /work/dist ./dist/
 COPY sentinel/ ./sentinel/
 COPY manage.py run.py .
 COPY deploy/entrypoint.py ./deploy/
-RUN test -s sentinel/migrations/0001_initial.py && test -s dist/index.html
+RUN test -s sentinel/migrations/0001_initial.py && test -s dist/index.html && test -s sentinel/lab/v2/reference.json
 ARG REVISION
 RUN printf '%s' "$REVISION" | grep -Eq '^[0-9a-f]{40}$'
 ENV ABM_REVISION=$REVISION

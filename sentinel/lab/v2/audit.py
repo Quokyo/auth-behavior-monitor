@@ -7,6 +7,7 @@ from itertools import product
 from statistics import quantiles
 
 from ..audit import STRATA, checksum, encode, recount, require, same, stratum, verify_test_input
+from .reference import REFERENCE
 
 KEYS = ("login", "read", "credentials", "session")
 METHODS = ("A", "B", "grouped", "shared", "frozen")
@@ -211,6 +212,7 @@ def decisions(rows, result):
 
 def verify(result, rows, artifact=None):
     encode(result)
+    same(REFERENCE, result["reference_sha256"], "reference_sha256")
     require(result["protocol"] == 2 and len(rows) == 8928, "Нужен полный журнал второго опыта")
     if artifact is not None:
         require(

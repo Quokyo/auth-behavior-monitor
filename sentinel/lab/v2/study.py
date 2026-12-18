@@ -22,7 +22,8 @@ from .evaluation import (
     decisions,
     tune,
 )
-from .training import FOLDS, NAMES, REFERENCE, export, fit_cascades, frozen, score
+from .reference import REFERENCE, frozen
+from .training import FOLDS, NAMES, export, fit_cascades, score
 
 
 class Cohorts:

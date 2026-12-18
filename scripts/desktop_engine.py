@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src-tauri" / "binaries"
 BUILD = ROOT / "build" / "desktop"
 ALLOWED = {"aarch64-apple-darwin", "x86_64-pc-windows-msvc"}
+REFERENCE = "sentinel/lab/v2/reference.json"
 ASSETS = {".html", ".css", ".js", ".ico", ".png", ".woff", ".woff2", ".svg"}
 
 
@@ -56,6 +57,11 @@ def audit(engine, commit=None):
     stamp = names.get("sentinel/commit.txt")
     if not stamp or archive.extract(stamp).decode("ascii").strip() != (commit or revision()):
         raise SystemExit("Missing or stale Git commit ID in package")
+    if (
+        REFERENCE not in names
+        or archive.extract(names[REFERENCE]) != (ROOT / REFERENCE).read_bytes()
+    ):
+        raise SystemExit("Missing or stale synthetic reference model")
     forbidden = re.compile(
         r"(^|/)(\.env([^/]+)?|[^/]*\.(db|sqlite3?|secret|log|key|pem|dump|joblib|pkl))$", re.I
     )
@@ -156,6 +162,7 @@ def build():
         "django.contrib.postgres",
     ):
         args.extend(["--exclude-module", name])
+    args.extend(["--add-data", str(ROOT / REFERENCE) + ":sentinel/lab/v2"])
     for item in dist_files():
         args.extend(["--add-data", str(item) + ":dist"])
     if os.name == "nt":

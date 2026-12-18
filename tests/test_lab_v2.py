@@ -14,8 +14,9 @@ from sentinel.lab.generator import accounts as first_accounts
 from sentinel.lab.v2 import audit
 from sentinel.lab.v2.data import accounts, collect
 from sentinel.lab.v2.evaluation import priority
+from sentinel.lab.v2.reference import REFERENCE, frozen
 from sentinel.lab.v2.scoring import context
-from sentinel.lab.v2.training import REFERENCE, folds
+from sentinel.lab.v2.training import folds
 
 
 @pytest.fixture(scope="module")
@@ -226,3 +227,34 @@ def test_separate_cli_recovers_all_decisions(result, tmp_path):
     args = [sys.executable, "-S", "-X", "utf8", str(script), str(path), "--model", str(trees)]
     check = subprocess.run(args, cwd=tmp_path, capture_output=True, check=True)
     assert b"8928" in check.stdout and report["rows_sha256"].encode() in check.stdout
+
+
+def test_fixed_control_has_the_original_fingerprint_and_rejects_tampering(tmp_path):
+    source = frozen()
+    assert source["engine"] == "rf" and source["threshold"] == 65 and source["seed"] == 224
+    path = tmp_path / "model.json"
+    path.write_bytes(canonical(source))
+    assert frozen(path) == source
+    for target in ("columns", "threshold", "tree"):
+        changed = copy.deepcopy(source)
+        if target == "columns":
+            changed["columns"].reverse()
+        elif target == "threshold":
+            changed["threshold"] = 64
+        else:
+            changed["trees"][0][0][1] += 0.1
+        path.write_bytes(canonical(changed))
+        with pytest.raises(ValueError, match="отпечаток"):
+            frozen(path)
+    path.write_text('{"threshold":5,"threshold":65}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Повтор поля"):
+        frozen(path)
+
+
+def test_control_reproduces_original_holdout_counts(result):
+    report, _, rows = result
+    expected = report["replay"]["frozen"]
+    assert (expected["login"]["false"], expected["read"]["false"]) == (31, 247)
+    assert (expected["credentials"]["detected"], expected["session"]["detected"]) == (634, 775)
+    with pytest.raises(ValueError, match="reference_sha256"):
+        audit.verify({**report, "reference_sha256": "0" * 64}, rows)
