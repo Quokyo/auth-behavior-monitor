@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
+from . import regions
+
 ROLE = os.getenv("ABM_ROLE", "console")
 if ROLE not in ("console", "shop", "office"):
     raise ImproperlyConfigured("ABM_ROLE")
@@ -23,6 +25,7 @@ def flag(variable):
 
 
 PUBLIC = flag("ABM_PUBLIC")
+REGIONS = regions.load(ROLE, os.getenv("ABM_REGIONS_FILE", ""), os.getenv("ABM_REGIONS_SHA256", ""))
 PILOT_OPEN = flag("ABM_PILOT_OPEN")
 CONTACT = os.getenv("ABM_CONTACT", "").strip()
 try:

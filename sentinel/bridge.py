@@ -15,7 +15,7 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
-from . import rules, wire
+from . import regions, rules, wire
 from .models import Access, Delivery, Setting, Trail
 from .wire import require
 
@@ -158,7 +158,7 @@ def digest(purpose, value):
     return hmac.digest(settings.SECRET_KEY.encode(), raw, hashlib.sha256).hex()[:32]
 
 
-def fingerprint(request, scenario=""):
+def fingerprint(request, scenario="", *, ordinary_login=False):
     ua = request.headers.get("User-Agent", "")[:512]
     platform = next(
         (
@@ -212,8 +212,15 @@ def fingerprint(request, scenario=""):
             "mobile": ("198.51.100.24", "phone", "Android", "Chrome", "RU-MOW"),
             "roaming": ("203.0.113.17", "phone", "iOS", "Safari", "FR-IDF"),
         }[scenario]
-    addr = ipaddress.ip_address(ip)
-    net = ipaddress.ip_network((addr, 24 if addr.version == 4 else 48), strict=False)
+    try:
+        if not isinstance(ip, str):
+            raise ValueError
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        raise ValueError("Неверный формат адреса запроса.") from None
+    if ordinary_login and not simulated and settings.ROLE in rules.SITES and settings.REGIONS:
+        region = settings.REGIONS.lookup(addr)
+    net = ipaddress.ip_network((addr, regions.MAX_BITS[addr.version]), strict=False)
     return {
         "os": platform,
         "device": device,
@@ -239,6 +246,9 @@ def decide(observation, subject, sid, op, valid=True, failures=0, group=""):
         "failures": min(100, failures),
         "version": policy["version"] if policy else 0,
     }
+    # Consent v1 excludes this data source. Guard the wire boundary as well.
+    if group:
+        event["region"] = None
     try:
         if policy is None:
             raise Unavailable

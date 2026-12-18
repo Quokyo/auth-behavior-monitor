@@ -199,6 +199,7 @@ def validate_event(site, event, at):
         and invitation.public == settings.PUBLIC
         and invitation.group == event["group"]
         and event["simulated"] is False
+        and event["region"] is None
         and invitation.retire_at > timezone.now()
         and membership.filter(confirmed_at__lte=at + timedelta(seconds=60)).exists()
         and at.timestamp() <= min(invitation.study_end, settings.PILOT_END)

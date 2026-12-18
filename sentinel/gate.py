@@ -49,8 +49,10 @@ def register(request, data):
     return {"message": "Аккаунт создан", "open": owner}
 
 
-def get_fp(request):
-    return bridge.fingerprint(request, request.session.get("scenario", ""))
+def get_fp(request, *, ordinary_login=False):
+    return bridge.fingerprint(
+        request, request.session.get("scenario", ""), ordinary_login=ordinary_login
+    )
 
 
 def login(request, data):
@@ -123,7 +125,9 @@ def protected(request, data, op, perform, user=None, failures=0):
     if data.get("otp"):
         throttle("proof:" + str(user.pk), 15)
     client = request.session.setdefault("client", secrets.token_hex(16))
-    fingerprint = get_fp(request)
+    # Resolve a region only after the password check, never for a study participant.
+    study = p.group or p.participant or p.confirmed_at or p.extra.get("consent_version")
+    fingerprint = get_fp(request, ordinary_login=op == "login" and not study)
     body = {k: v for k, v in data.items() if k != "otp"}
     raw = wire.encode(
         [
