@@ -1,6 +1,7 @@
 """Single entry point for source installs, the bundled local engine and one server role."""
 
 import argparse
+import importlib
 import logging
 import os
 import signal
@@ -167,6 +168,10 @@ def main():
 
     signal.signal(signal.SIGTERM, halt)
     signal.signal(signal.SIGINT, halt)
+    if args.role == "console" and sys.platform == "win32":
+        # Load the native NumPy/SciPy extensions on the main thread. A cold import in
+        # a Waitress thread can stall at multiarray initialization on Windows.
+        importlib.import_module("sentinel.lab.v2.study")
     if args.stdio:
         threading.Thread(target=watch_parent, args=(stop, sys.stdin.fileno()), daemon=True).start()
     if args.role == "console" and os.getenv("GITHUB_ACTIONS") == "true" and args.stdio:

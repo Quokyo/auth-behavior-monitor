@@ -85,3 +85,28 @@ def test_parent_pipe_uses_separate_descriptor(monkeypatch):
         worker.join(4)
         os.close(reader)
     assert stop.is_set() and not worker.is_alive()
+
+
+@pytest.mark.parametrize(
+    ("platform", "role", "preload"),
+    [("win32", "console", True), ("win32", "shop", False), ("darwin", "console", False)],
+)
+def test_numeric_import_before_windows_threads(monkeypatch, platform, role, preload):
+    import signal
+
+    import run
+
+    steps = []
+    monkeypatch.setattr(run.sys, "argv", ["run.py", "--role", role, "--stdio"])
+    monkeypatch.setattr(run.sys, "platform", platform)
+    monkeypatch.setattr(run.sys, "stdin", type("Pipe", (), {"fileno": lambda _: 0})())
+    monkeypatch.setattr(signal, "signal", lambda *_: None)
+    monkeypatch.setenv("ABM_ROLE", role)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.setattr(run.threading.Thread, "start", lambda _: steps.append("watch"))
+    monkeypatch.setattr(run.importlib, "import_module", steps.append)
+    monkeypatch.setattr(run, "serve", lambda *_: steps.append("serve"))
+
+    run.main()
+
+    assert steps == (["sentinel.lab.v2.study"] if preload else []) + ["watch", "serve"]
