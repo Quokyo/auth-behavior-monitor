@@ -107,3 +107,11 @@ def test_output_rejects_non_html(tmp_path, monkeypatch, filename):
     with pytest.raises(SystemExit):
         guide.main()
     assert Path(target).read_text("utf-8") == "unchanged"
+
+
+def test_guide_uses_archive_reference_instead_of_moving_branch(tmp_path, monkeypatch):
+    monkeypatch.setattr(guide, "ROOT", tmp_path)
+    monkeypatch.setattr(guide, "archive_revision", lambda: "d" * 40)
+    assert guide.commit() == "d" * 40
+    monkeypatch.setattr(guide, "archive_revision", lambda: "unknown")
+    assert guide.commit() == "main"

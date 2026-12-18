@@ -13,6 +13,7 @@ from pathlib import Path
 
 from scripts import lesson
 from sentinel import rules
+from sentinel.revision import archive_revision
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "guide"
@@ -269,7 +270,9 @@ def commit():
             def git(*args):
                 return (
                     subprocess.check_output(
-                        ["git", "-C", str(ROOT), *args], stderr=subprocess.DEVNULL, timeout=4
+                        ["git", "-C", str(ROOT), "--git-dir=.git", "--work-tree=.", *args],
+                        stderr=subprocess.DEVNULL,
+                        timeout=4,
                     )
                     .decode()
                     .strip()
@@ -293,7 +296,8 @@ def commit():
                 return revision
         except OSError, UnicodeError, subprocess.SubprocessError:
             pass
-    return "main"
+    archived = archive_revision()
+    return "main" if archived == "unknown" else archived
 
 
 def build(destination):
