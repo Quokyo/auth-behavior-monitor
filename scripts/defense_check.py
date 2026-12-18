@@ -375,12 +375,32 @@ def rehearse(context, home, base):
     )
 
 
+def launch_browser(launch, channel):
+    """Use only a browser already available on this laptop. Do not retry failed checks."""
+    if channel != "auto":
+        return launch(channel=channel)
+    from playwright.sync_api import Error
+
+    channels = ("msedge", "chrome") if sys.platform == "win32" else ("chrome", "msedge")
+    for option in (*channels, None):
+        try:
+            browser = launch(channel=option)
+        except Error:
+            continue
+        name = {"chrome": "Google Chrome", "msedge": "Microsoft Edge", None: "Chromium"}[option]
+        print(f"Автоматическая репетиция в {name}. Рабочие базы не используются.", flush=True)
+        return browser
+    raise CheckError(
+        "Не удалось открыть браузер. Нужен Chrome, Edge или заранее установленный Chromium для Playwright. Можно пройти показ вручную по docs/defense.md"
+    )
+
+
 def check(channel=None):
     from playwright.sync_api import sync_playwright
 
     require((ROOT / "dist/index.html").is_file(), "Сначала соберите интерфейс.")
     with sandbox() as (home, _, base, _), sync_playwright() as pw:
-        browser = pw.chromium.launch(channel=channel)
+        browser = launch_browser(pw.chromium.launch, channel)
         try:
             context = browser.new_context(
                 locale="ru-RU", timezone_id="Europe/Moscow", service_workers="block"
@@ -406,7 +426,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Проверить показ из docs/defense.md в трёх вкладках."
     )
-    parser.add_argument("--channel", choices=("chrome", "msedge", "chromium"))
+    parser.add_argument("--channel", choices=("auto", "chrome", "msedge", "chromium"))
     options = parser.parse_args()
     try:
         check(options.channel)

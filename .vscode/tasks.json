@@ -96,6 +96,21 @@
       }
     },
     {
+      "label": "Контур · Проверить сценарий в браузере",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/studio.mjs", "rehearse"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
       "label": "Контур · Собрать практикум для защиты",
       "type": "process",
       "command": "node",

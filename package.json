@@ -13,6 +13,7 @@
     "pilot:demo": "node scripts/studio.mjs pilot",
     "lesson": "node scripts/studio.mjs lesson",
     "guide": "node scripts/studio.mjs guide",
+    "rehearse": "node scripts/studio.mjs rehearse",
     "doctor": "node scripts/doctor.mjs",
     "verify": "node scripts/studio.mjs test"
   },

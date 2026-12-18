@@ -77,3 +77,41 @@ def test_receipt_crosses_local_midnight(monkeypatch):
     for changes in ({"sid": "other"}, {"actual": "deny"}, {"at": "2026-12-18T20:59:58Z"}):
         with pytest.raises(check.CheckError):
             check.match(None, "shop", user, {**local, **changes})
+
+
+@pytest.mark.parametrize(
+    ("platform", "available", "attempts"),
+    [
+        ("win32", "msedge", ["msedge"]),
+        ("darwin", "chrome", ["chrome"]),
+        ("linux", None, ["chrome", "msedge", None]),
+    ],
+)
+def test_rehearsal_selects_local_browser(monkeypatch, platform, available, attempts):
+    from playwright.sync_api import Error
+
+    calls = []
+    opened = object()
+
+    def launch(*, channel):
+        calls.append(channel)
+        if channel != available:
+            raise Error("unavailable")
+        return opened
+
+    monkeypatch.setattr(check.sys, "platform", platform)
+    assert check.launch_browser(launch, "auto") is opened
+    assert calls == attempts
+
+
+def test_rehearsal_reports_missing_browser_without_install_or_raw_errors():
+    from playwright.sync_api import Error
+
+    def missing(*, channel):
+        raise Error("sensitive path")
+
+    with pytest.raises(check.CheckError, match="Chrome") as error:
+        check.launch_browser(missing, "auto")
+    assert "sensitive path" not in str(error.value)
+    with pytest.raises(Error):
+        check.launch_browser(missing, "chrome")

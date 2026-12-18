@@ -96,9 +96,17 @@ try {
   if (Number(process.versions.node.split(".")[0]) !== 24)
     throw Error("Для проекта выбрана версия Node.js 24.")
   if (
-    !["install", "prepare", "prepare-python", "start", "test", "lesson", "pilot", "guide"].includes(
-      action,
-    )
+    ![
+      "install",
+      "prepare",
+      "prepare-python",
+      "start",
+      "test",
+      "lesson",
+      "pilot",
+      "guide",
+      "rehearse",
+    ].includes(action)
   )
     throw Error("Неизвестный режим")
   checkPaths(action)
@@ -116,6 +124,7 @@ try {
       run(python, ["scripts/research_check.py", "--protocol", "2"])
       run(python, ["scripts/pilot_check.py"])
     } else if (action === "start") run(python, ["-m", "scripts.studio"])
+    else if (action === "rehearse") run(python, ["scripts/defense_check.py", "--channel", "auto"])
     else if (action === "pilot") run(python, ["-m", "scripts.studio", "--pilot-demo"])
     else console.log("Окружение готово. В VS Code выберите «01 · Запустить три службы» и нажмите F5.")
   }
