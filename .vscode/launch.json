@@ -1,0 +1,107 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "01 · Запустить три службы",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.studio",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONNOUSERSITE": "1",
+        "ABM_PUBLIC": "0",
+        "ABM_HOME": "${workspaceFolder}/.local/studio/data",
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1"
+      },
+      "preLaunchTask": "Контур · Собрать интерфейс",
+      "justMyCode": true,
+      "subProcess": false,
+      "console": "internalConsole",
+      "internalConsoleOptions": "openOnSessionStart",
+      "serverReadyAction": {
+        "pattern": "Кабинет готов (http://127\\.0\\.0\\.1:9740)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "02 · Разобрать оценку риска",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.lesson",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONNOUSERSITE": "1",
+        "ABM_PUBLIC": "0",
+        "ABM_HOME": "${workspaceFolder}/.local/studio/data",
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1"
+      },
+      "preLaunchTask": "Контур · Собрать интерфейс",
+      "justMyCode": true,
+      "subProcess": false,
+      "console": "internalConsole",
+      "internalConsoleOptions": "openOnSessionStart"
+    },
+    {
+      "name": "03 · Отладить службы с точками останова",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.studio",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONNOUSERSITE": "1",
+        "ABM_PUBLIC": "0",
+        "ABM_HOME": "${workspaceFolder}/.local/studio/data",
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1"
+      },
+      "preLaunchTask": "Контур · Собрать интерфейс",
+      "justMyCode": true,
+      "subProcess": true,
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "openOnSessionStart"
+    },
+    {
+      "name": "04 · Повторить эксперимент",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.experiment",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONNOUSERSITE": "1",
+        "ABM_PUBLIC": "0",
+        "ABM_HOME": "${workspaceFolder}/.local/studio/data",
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1"
+      },
+      "preLaunchTask": "Контур · Собрать интерфейс",
+      "justMyCode": true,
+      "subProcess": false,
+      "console": "internalConsole",
+      "internalConsoleOptions": "openOnSessionStart",
+      "args": ["--seed", "224"]
+    }
+  ]
+}

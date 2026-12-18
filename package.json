@@ -7,7 +7,11 @@
   "scripts": {
     "build": "tsc --noEmit && vite build web --base=/assets/ --outDir=../dist --emptyOutDir",
     "tauri": "tauri",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "setup": "node scripts/studio.mjs install",
+    "dev": "node scripts/studio.mjs start",
+    "lesson": "node scripts/studio.mjs lesson",
+    "verify": "node scripts/studio.mjs test"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",

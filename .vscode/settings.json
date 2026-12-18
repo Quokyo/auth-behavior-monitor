@@ -1,0 +1,23 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["tests"],
+  "python.testing.unittestEnabled": false,
+  "python.testing.autoTestDiscoverOnSaveEnabled": false,
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true,
+    "**/.local": true,
+    "**/.venv": true,
+    "**/node_modules": true,
+    "**/src-tauri/target": true
+  },
+  "search.exclude": {
+    "**/dist": true,
+    "**/.local": true,
+    "**/build": true,
+    "**/src-tauri/target": true,
+    "**/.venv": true
+  }
+}
