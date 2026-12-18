@@ -2,7 +2,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 
-from . import gate, identity, wire
+from . import gate, identity, sites, wire
 from .identity import Problem, ensure
 from .models import Event
 
@@ -55,7 +55,7 @@ def commands(request, action, data):
         return gate.logout(request)
     if action == "activate":
         return identity.add_factor(request, data)
-    raise Problem("Команда не найдена", 404)
+    return sites.command(request, action, data)
 
 
 def api(request, action):
@@ -69,6 +69,9 @@ def api(request, action):
                 info["policy"] = (cached() or {}).get("version")
             info["scenario"] = request.session.get("scenario", "")
             return JsonResponse(info)
+        if action == "account" and request.method == "GET":
+            ensure(request.access, "Войдите в систему", 401)
+            return JsonResponse(sites.base(request))
         if action == "events" and request.method == "GET":
             ensure(request.access, "Войдите в систему", 401)
             allowed = sites_for(request.user)

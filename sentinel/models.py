@@ -124,3 +124,23 @@ class Intent(models.Model):
     ticket = models.JSONField()
     status = models.CharField(max_length=12, default="open")
     tries = models.PositiveIntegerField(default=0)
+
+
+class Purchase(models.Model):
+    number = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    buyer = models.ForeignKey(User, on_delete=models.CASCADE)
+    at = models.DateTimeField(auto_now_add=True)
+    total = models.PositiveIntegerField()
+    items = models.JSONField()
+    location = models.CharField(max_length=80)
+    cancelled = models.BooleanField(default=False)
+
+
+class Document(models.Model):
+    ref = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    author = models.ForeignKey(User, on_delete=models.CASCADE)
+    updated = models.DateTimeField(auto_now=True)
+    title = models.CharField(max_length=96)
+    body = models.TextField()
+    shared = models.BooleanField(default=False)
+    version = models.PositiveIntegerField(default=1)

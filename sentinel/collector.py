@@ -148,7 +148,11 @@ def report(site, data):
     action, outcome, fb = data["actual"], data["outcome"], data["fallback"]
     require(action in rules.ACTIONS and outcome in wire.OUTCOMES and type(fb) is bool)
     obj = ingest(site, data["event"], fb)
-    require(fb or obj.decision == action)
+    require(
+        fb
+        or obj.decision == action
+        or (obj.op == "password" and action == "challenge" and obj.decision in ("allow", "notice"))
+    )
     if obj.outcome not in ("pending", "waiting"):
         # A retry cannot reopen a finished challenge.
         require(obj.actual == action and obj.fallback == fb and outcome in (obj.outcome, "waiting"))

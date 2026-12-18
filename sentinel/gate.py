@@ -36,6 +36,8 @@ def register(request, data):
     password = strong(data.get("password"))
     ensure(not settings.PUBLIC, "Регистрация закрыта", 403)
     fields = enroll_seed(request, username, data["otp"]) if data.get("otp") else {}
+    if settings.ROLE == "office":
+        fields["extra"] = {"role": "member" if Profile.objects.exists() else "editor"}
     user = create(username, password, owner=owner, **fields)
     request.session.pop("enroll", None)
     if owner:
@@ -104,6 +106,8 @@ def protected(request, data, op, perform, user=None, failures=0):
     user = user or request.user
     p = user.identity
     uid = wire.as_id(data.get("id"))
+    if data.get("otp"):
+        throttle("proof:" + str(user.pk), 15)
     client = request.session.setdefault("client", secrets.token_hex(16))
     fingerprint = get_fp(request)
     body = {k: v for k, v in data.items() if k != "otp"}
@@ -152,6 +156,10 @@ def protected(request, data, op, perform, user=None, failures=0):
             return reject(intent, "expired", "Подтверждение больше не действует")
         if action == "deny":
             return reject(intent, "denied", "Операция временно запрещена правилами защиты")
+        if op == "password" and profile.otp and action != "challenge":
+            ticket["actual"] = action = "challenge"
+            intent.ticket = ticket
+            intent.save(update_fields=["ticket"])
         if action == "challenge":
             if not profile.otp:
                 return reject(
@@ -171,7 +179,12 @@ def protected(request, data, op, perform, user=None, failures=0):
                     else "Нужен новый действующий код"
                 )
                 return {"challenge": True, "message": msg, "fallback": ticket["fallback"]}
-        result = perform(ticket, profile)
+        try:
+            with transaction.atomic():
+                result = perform(ticket, profile)
+        except Problem as exc:
+            reject(intent, "forbidden", exc.payload["error"])
+            return {**exc.payload, "status": exc.status}
         intent.status = "done"
         intent.save(update_fields=["status"])
         bridge.finish(ticket, "verified" if action == "challenge" else "ok")
