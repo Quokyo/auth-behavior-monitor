@@ -1,6 +1,12 @@
 name: Проверка настольных сборок
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Платформа для повторной проверки
+        type: choice
+        default: all
+        options: [all, windows-x64, macos-arm64]
   push:
     tags: ["desktop-*"]
 
@@ -9,23 +15,24 @@ permissions:
 
 jobs:
   package:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.platform == 'windows-x64' && 'Windows x64' || 'macOS Apple Silicon' }}
+    runs-on: ${{ matrix.platform == 'windows-x64' && 'windows-2025' || 'macos-15' }}
     timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15
-            name: macOS Apple Silicon
-            artifact: macos-arm64
-          - os: windows-2025
-            name: Windows x64
-            artifact: windows-x64
+        # A tag has no dispatch inputs. Both platforms always run for desktop-*.
+        platform: >-
+          ${{ fromJSON(
+            inputs.platform == 'windows-x64' && '["windows-x64"]' ||
+            inputs.platform == 'macos-arm64' && '["macos-arm64"]' ||
+            '["windows-x64","macos-arm64"]'
+          ) }}
     env:
       RUSTUP_TOOLCHAIN: "1.100.1"
       AWS_LC_SYS_PREBUILT_NASM: "1"
       PYTHONUTF8: "1"
+      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -62,7 +69,7 @@ jobs:
         run: python scripts/desktop_package.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: abm-${{ matrix.artifact }}-${{ github.sha }}
+          name: abm-${{ matrix.platform }}-${{ github.sha }}
           path: |
             build/desktop/packages/*.dmg
             build/desktop/packages/*.exe

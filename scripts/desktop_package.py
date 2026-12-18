@@ -5,12 +5,15 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 
 from desktop_engine import BUILD, ROOT, audit, binary, revision, target
@@ -34,25 +37,112 @@ def verify_version():
         raise SystemExit("Align versions in package.json, Cargo.toml and tauri.conf.json")
 
 
+@contextmanager
+def stage(name, *, diagnostics=False):
+    """Only fixed stage names and numeric results belong in Actions annotations."""
+    if os.getenv("GITHUB_ACTIONS") != "true":
+        yield {}
+        return
+    print(f"::group::{name}", flush=True)
+    try:
+        if diagnostics:
+            with installed_output() as output:
+                yield output
+        else:
+            yield {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    except (Exception, SystemExit) as exc:
+        # str(exc) and the default traceback may include the command line and local paths.
+        if isinstance(exc, subprocess.TimeoutExpired):
+            detail = f"timeout after {exc.timeout:g} s"
+        elif isinstance(exc, subprocess.CalledProcessError):
+            detail = f"exit code {exc.returncode}"
+        else:
+            detail = "exit code 1"
+        print(f"::error title={name}::{name} — {detail}", flush=True)
+        raise SystemExit(1) from None
+    else:
+        print(f"{name} passed", flush=True)
+    finally:
+        print("::endgroup::", flush=True)
+
+
+WARNING = "::warning title=Experiment in progress::"
+RECEIPT_WORDS = frozenset(
+    """acknowledged connected console actual decision engine fallback outcome score support version
+    expected http local lost paused post_ms published queued receipt receipt_ms response challenge
+    has_orders rules_match roaming sync_ms target stage elapsed_ms failure
+    allow notice deny ok denied expired offline rules waiting rejected verified closed forbidden
+    synchronization request site verdict AssertionError KeyError ValueError StopIteration OSError
+    TimeoutError URLError true false null""".split()
+)
+
+
+def diagnostic(line):
+    if len(line) > 2048 or not line.isprintable() or "%" in line:
+        return False
+    if line.startswith(WARNING):
+        # The watchdog in run.py sends basenames, line numbers and function names only.
+        return all(
+            re.fullmatch(r"(?:<[\w. ]+>|[\w.-]+):\d+/[\w.<>]+", frame)
+            for frame in line.removeprefix(WARNING).split(" <- ")
+        )
+    # Only the selected receipt fields in resilience.py may pass, never a response body.
+    receipt = re.fullmatch(
+        r'(?:PASS |AssertionError: )shop\.read (\{[\w":, {}]+\})', line, re.ASCII
+    )
+    if not receipt:
+        return False
+    return RECEIPT_WORDS.issuperset(re.findall(r"[a-zA-Z_]+", receipt[1]))
+
+
+def relay(fd):
+    with os.fdopen(fd, "rb") as stream:
+        for raw in stream:
+            line = raw.removesuffix(b"\n").removesuffix(b"\r").decode("utf-8", "replace")
+            if diagnostic(line):
+                print(line, flush=True)
+
+
+@contextmanager
+def installed_output():
+    # Keep watchdog warnings live, even if a native import hangs until the timeout.
+    read, write = os.pipe()
+    reader = threading.Thread(target=relay, args=(read,), daemon=True)
+    reader.start()
+    try:
+        yield {"stdout": write, "stderr": subprocess.STDOUT}
+    finally:
+        os.close(write)
+        reader.join(timeout=2)
+
+
 def check_engine(engine, commit):
-    audit(engine, commit)
+    with stage("Engine archive"):
+        audit(engine, commit)
     clean = {
         key: value
         for key, value in os.environ.items()
         if not key.upper().startswith(("ABM_", "PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"))
     }
-    for test in ("smoke.py", "resilience.py"):
-        run(sys.executable, ROOT / "scripts" / test, "--engine", engine, env=clean, timeout=360)
-    run(
-        sys.executable,
-        ROOT / "scripts/research_check.py",
-        "--protocol",
-        "2",
-        "--engine",
-        engine,
-        env={**clean, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"},
-        timeout=420,
-    )
+    for name, script, args, timeout in (
+        ("Engine smoke", "smoke.py", (), 360),
+        ("Policy and outage", "resilience.py", (), 360),
+        ("Research protocol 2", "research_check.py", ("--protocol", "2"), 420),
+    ):
+        env = clean
+        if script == "research_check.py":
+            env = {**clean, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
+        with stage(name, diagnostics=True) as output:
+            run(
+                sys.executable,
+                ROOT / "scripts" / script,
+                *args,
+                "--engine",
+                engine,
+                env=env,
+                timeout=timeout,
+                **output,
+            )
 
 
 def check_shell(executable):
@@ -103,15 +193,19 @@ def macos(folder, commit):
     else:
         run("hdiutil", "create", "-volname", PRODUCT, "-srcfolder", stage, "-format", "UDZO", image)
         attach = ["hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint"]
-    run("hdiutil", "verify", "-quiet", image)
-    run(*attach, mount, image)
+    with stage("DMG verification") as output:
+        run("hdiutil", "verify", "-quiet", image, **output)
+    with stage("DMG mount") as output:
+        run(*attach, mount, image, **output)
     try:
         # Exercise the actual read-only image, including a space and Cyrillic in the path.
         installed = mount / app.name
-        run("codesign", "--verify", "--strict", "--deep", installed)
+        with stage("Installed macOS signature") as output:
+            run("codesign", "--verify", "--strict", "--deep", installed, **output)
         check_engine(installed / "Contents/MacOS/abm-engine", commit)
     finally:
-        run("diskutil", "eject", mount)
+        with stage("DMG eject") as output:
+            run("diskutil", "eject", mount, **output)
     return image
 
 
@@ -135,20 +229,25 @@ def windows(folder, commit, test_install):
         raise SystemExit("Use --test-install only in the GitHub-hosted desktop job")
     install = folder / "Контур входа"
     # NSIS requires /D to be the last argument and its path to be unquoted.
-    subprocess.run(f'"{result}" /S /D={install}', executable=result, check=True, timeout=300)
+    with stage("NSIS install") as output:
+        subprocess.run(
+            f'"{result}" /S /D={install}', executable=result, check=True, timeout=300, **output
+        )
     try:
-        check_shell(install / "auth-behavior-monitor.exe")
+        with stage("Installed Windows shell"):
+            check_shell(install / "auth-behavior-monitor.exe")
         check_engine(install / "abm-engine.exe", commit)
     finally:
-        uninstaller = install / "uninstall.exe"
-        if uninstaller.is_file():
-            run(uninstaller, "/S", timeout=90)
-            for _ in range(60):
-                if not (install / "abm-engine.exe").exists():
-                    break
-                time.sleep(0.25)
-    if (install / "abm-engine.exe").exists():
-        raise SystemExit("Windows uninstaller left the engine in place")
+        with stage("NSIS uninstall") as output:
+            uninstaller = install / "uninstall.exe"
+            if uninstaller.is_file():
+                run(uninstaller, "/S", timeout=90, **output)
+                for _ in range(60):
+                    if not (install / "abm-engine.exe").exists():
+                        break
+                    time.sleep(0.25)
+            if (install / "abm-engine.exe").exists():
+                raise SystemExit("Windows uninstaller left the engine in place")
     return result
 
 
