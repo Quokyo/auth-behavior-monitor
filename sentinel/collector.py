@@ -1,0 +1,225 @@
+"""The console makes recommendations. A later receipt states what the site actually did."""
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import transaction
+from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
+from django.views.decorators.csrf import csrf_exempt
+
+from . import rules, wire
+from .models import Event, Policy, Setting, Termination, Trail
+from .wire import as_id, exact, require
+
+
+def current(site):
+    latest = Policy.objects.filter(site=site).order_by("-version").first()
+    if latest:
+        return latest
+    return Policy.objects.get_or_create(
+        site=site, version=1, defaults={"rules": rules.defaults(site)}
+    )[0]
+
+
+def sync(site, data):
+    exact(data, "version", "closed", "queue", "lost")
+    wire.number(data["version"], 0, 2**31 - 1)
+    wire.number(data["queue"], 0, 100000)
+    wire.number(data["lost"], 0, 2**53 - 1)
+    require(type(data["closed"]) is list and len(data["closed"]) <= 100)
+    ids = [as_id(s) for s in data["closed"]]
+    policy = current(site)
+    require(data["version"] <= policy.version)
+    state, _ = Setting.objects.select_for_update().get_or_create(name="peer:" + site)
+    state.data = {
+        "version": max(state.data.get("version", 0), data["version"]),
+        "queue": data["queue"],
+        "lost": data["lost"],
+    }
+    state.save()
+    pending = Termination.objects.filter(site=site, confirmed=None)
+    pending.filter(sid__in=ids).update(confirmed=timezone.now())
+    return {
+        "version": policy.version,
+        "rules": policy.rules,
+        "stop": [str(x) for x in pending.order_by("created").values_list("sid", flat=True)[:100]],
+    }
+
+
+def classify(site, e, at):
+    history = list(
+        Event.objects.filter(
+            site=site,
+            subject=e["subject"],
+            trusted=True,
+            at__lt=at,
+            at__gte=at - timedelta(days=30),
+        )
+        .order_by("-at")
+        .values_list("observation", flat=True)[:60]
+    )
+    prior = [{**h, "hour": wire.parse_hour(h["at"])} for h in history]
+    result = rules.evaluate({**e, "hour": at.hour}, prior)
+    result["support"] = len(history)
+    result["engine"] = "rules"
+    result["region_missing"] = not e["region"]
+    return result
+
+
+def recommend(e, score, p):
+    op = e["op"]
+    if op == "logout":
+        return "allow"
+    if not e["valid"]:
+        return "deny"
+    if e["group"]:
+        # Observe both research arms with the same minimum controls.
+        alert = score["baseline"] if e["group"] == "A" else score["score"] >= p["thresholds"][0]
+        return "notice" if alert else "allow"
+    return rules.respond(p, op, score["score"])
+
+
+def deleted_key(site, subject):
+    return "purged:" + salted_hmac("abm-forget:" + site, subject, algorithm="sha256").hexdigest()
+
+
+def ingest(site, e, late):
+    at = wire.parse_event(e)
+    require(not Setting.objects.filter(name=deleted_key(site, e["subject"])).exists())
+    stored = Event.objects.select_for_update().filter(site=site, eid=e["eid"]).first()
+    if stored:
+        require(stored.observation == e)
+        return stored
+    if late:
+        score = {
+            "score": None,
+            "features": {},
+            "reasons": ["Нет своевременной оценки"],
+            "baseline": None,
+            "engine": "offline",
+            "support": 0,
+            "region_missing": not e["region"],
+        }
+        action = "unavailable"
+    else:
+        require((timezone.now() - at).total_seconds() <= 120)
+        policy = Policy.objects.filter(site=site, version=e["version"]).first()
+        require(policy is not None)
+        score = classify(site, e, at)
+        action = recommend(e, score, policy.rules)
+        if e["op"] != "logout" and Termination.objects.filter(site=site, sid=e["sid"]).exists():
+            action = "deny"
+            score["reasons"].append("Запрошено завершение сеанса")
+    obj, _ = Event.objects.select_for_update().get_or_create(
+        site=site,
+        eid=e["eid"],
+        defaults=dict(
+            subject=e["subject"],
+            sid=e["sid"],
+            op=e["op"],
+            at=at,
+            observation=e,
+            evaluation=score,
+            decision=action,
+            rule=e["version"],
+            fallback=late,
+        ),
+    )
+    require(obj.observation == e)
+    return obj
+
+
+def assess(site, data):
+    exact(data, "event")
+    obj = ingest(site, data["event"], False)
+    require(not obj.fallback)
+    return {
+        "eid": str(obj.eid),
+        "action": obj.decision,
+        "score": obj.evaluation["score"],
+        "version": obj.rule,
+    }
+
+
+def report(site, data):
+    exact(data, "event", "actual", "outcome", "fallback")
+    action, outcome, fb = data["actual"], data["outcome"], data["fallback"]
+    require(action in rules.ACTIONS and outcome in wire.OUTCOMES and type(fb) is bool)
+    obj = ingest(site, data["event"], fb)
+    require(fb or obj.decision == action)
+    if obj.outcome not in ("pending", "waiting"):
+        # A retry cannot reopen a finished challenge.
+        require(obj.actual == action and obj.fallback == fb and outcome in (obj.outcome, "waiting"))
+        return {"received": True}
+    if obj.outcome == "waiting":
+        require(obj.actual == action and obj.fallback == fb)
+    if outcome in ("waiting", "verified"):
+        require(action == "challenge")
+    require(action != "deny" or outcome in ("denied", "rejected", "forbidden", "expired"))
+    obj.actual = action
+    obj.outcome = outcome
+    obj.fallback = fb
+    obj.trusted = bool(
+        not fb
+        and obj.observation["valid"]
+        and obj.reviewed != "confirmed"
+        and (
+            outcome == "verified"
+            or (outcome == "ok" and action == "allow" and obj.evaluation["score"] < 25)
+        )
+    )
+    obj.save(update_fields=["actual", "outcome", "fallback", "trusted"])
+    return {"received": True}
+
+
+def forget(site, data):
+    exact(data, "subject")
+    subject = as_id(data["subject"])
+    Setting.objects.update_or_create(name=deleted_key(site, subject), defaults={"data": {}})
+    items = Event.objects.filter(site=site, subject=subject)
+    sessions = list(items.values_list("sid", flat=True))
+    ids = list(items.values_list("eid", flat=True))
+    Termination.objects.filter(site=site, sid__in=sessions).delete()
+    Trail.objects.filter(site=site, ref__in=[str(v) for v in sessions + ids] + [subject]).delete()
+    items.delete()
+    return {"received": True}
+
+
+def label(site, data):
+    exact(data, "subject", "eid", "label")
+    require(data["label"] in ("regular", "unknown"))
+    obj = Event.objects.select_for_update().get(
+        site=site, subject=as_id(data["subject"]), eid=as_id(data["eid"])
+    )
+    obj.label = data["label"]
+    if obj.label == "unknown":
+        obj.trusted = False
+    obj.save(update_fields=["label", "trusted"])
+    return {"received": True}
+
+
+@csrf_exempt
+def service(request, kind):
+    if settings.ROLE != "console" or kind not in wire.KINDS or request.method != "POST":
+        return JsonResponse({"error": "not found"}, status=404)
+    auth = wire.verify(request, kind)
+    if not auth:
+        return JsonResponse({"error": "signature"}, status=403)
+    key, site, when, sig = auth
+    try:
+        with transaction.atomic():
+            result = {
+                "assess": assess,
+                "report": report,
+                "sync": sync,
+                "label": label,
+                "forget": forget,
+            }[kind](site, wire.decode(request.body))
+            raw = wire.encode(result)
+    except ValueError, TypeError, KeyError, OverflowError, Event.DoesNotExist:
+        return JsonResponse({"error": "invalid message"}, status=400)
+    response = HttpResponse(raw, content_type="application/json")
+    response["X-ABM-Signature"] = wire.sign(key, site, kind, when, raw, sig)
+    return response
