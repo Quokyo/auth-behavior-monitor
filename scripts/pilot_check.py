@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import time
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,6 +31,17 @@ def observer(admin):
         number = json.load(response)["run"]
     admin.post("research", kind="observe", run=number)
     assert admin.get("pilot")["canInvite"]
+
+
+def removals_delivered(home):
+    # The console commits before replying. A site deletes its durable withdrawal
+    # only after it has verified that reply. Keep the processes alive until then.
+    for role in ("console", "shop", "office"):
+        url = (home / f"{role}.sqlite3").as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(url, uri=True, timeout=1)) as db:
+            if db.execute("SELECT 1 FROM sentinel_pilotremoval LIMIT 1").fetchone():
+                return False
+    return True
 
 
 def exercise(lab):
@@ -98,7 +110,12 @@ def exercise(lab):
 
     def erased():
         pilot = admin.get("pilot")
-        return not pilot["invitations"] and not pilot["pending"] and not office.get()["user"]
+        return (
+            not pilot["invitations"]
+            and not pilot["pending"]
+            and not office.get()["user"]
+            and removals_delivered(lab.home)
+        )
 
     wait(erased, 60)
     assert not admin.get("events")["events"]

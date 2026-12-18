@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from pilot_check import check_storage, observer
+from pilot_check import check_storage, observer, removals_delivered
 from playwright.sync_api import sync_playwright
 from smoke import Lab, credentials, wait
 
@@ -128,7 +128,7 @@ def rehearse(browser, lab, screens):
 
     def erased():
         data = admin.get("pilot")
-        return not data["invitations"] and not data["pending"]
+        return not data["invitations"] and not data["pending"] and removals_delivered(lab.home)
 
     wait(erased, 60)
     b.reload()
