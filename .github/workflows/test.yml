@@ -38,6 +38,11 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm run build
+      - name: Проверка шагов отладчика и двух запусков подряд
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install --no-deps --only-binary=:all: debugpy==1.8.20
+          python scripts/debug_check.py --scratch "$RUNNER_TEMP"
       - if: runner.os == 'Linux'
         run: |
           python -m playwright install --with-deps chromium
