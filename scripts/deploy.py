@@ -151,6 +151,7 @@ def database(role):
         "restart": "unless-stopped",
         "logging": {"driver": "none"},
         "network_mode": "none",
+        "init": False,  # The final postgres process, unlike the temporary init DB, is PID 1.
         "environment": {
             "ABM_ROLE": role,
             "POSTGRES_PASSWORD_FILE": "/run/secrets/admin",

@@ -1,0 +1,39 @@
+name: Серверная проверка
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/servers.yml"
+      - ".dockerignore"
+      - "deploy/**"
+      - "scripts/deploy*.py"
+      - "tests/test_deploy*.py"
+      - "run.py"
+      - "manage.py"
+      - "sentinel/settings.py"
+      - "sentinel/migrations/**"
+      - "server.txt"
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - name: Подготовить age и проверить Compose
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          docker compose version
+      - name: Собрать сервер из текущего коммита
+        run: |
+          docker build --file deploy/Dockerfile --build-arg REVISION="$(git rev-parse HEAD)" --tag local/abm:ci .
+      - name: Проверить HTTPS, три базы, два узла, резервные копии и отказ анализатора
+        run: python scripts/deploy_check.py
