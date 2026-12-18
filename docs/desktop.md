@@ -54,7 +54,7 @@
 ```sh
 python -m pip install -r dev.txt
 python -m pip check
-npm ci
+npm ci --ignore-scripts
 npm run build
 python scripts/desktop_engine.py
 cargo test --manifest-path src-tauri/Cargo.toml --release --locked --features custom-protocol

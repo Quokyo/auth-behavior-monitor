@@ -30,7 +30,7 @@
 
 ```sh
 python -m pip install -r dev.txt
-npm ci
+npm ci --ignore-scripts
 npm run build
 python run.py
 ```

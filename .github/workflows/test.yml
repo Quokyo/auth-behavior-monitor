@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: "24"
       - run: node --test tests/test_doctor.mjs tests/test_prepare.mjs
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Подготовка отладчика Python
         run: |

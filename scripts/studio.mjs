@@ -81,7 +81,7 @@ function build() {
   if (!installing && (!matches(modules, packages) || !uiInstalled()))
     needsSetup("Изменились или отсутствуют зависимости интерфейса.")
   if (installing) {
-    npm("ci", "--no-audit", "--no-fund")
+    npm("ci", "--ignore-scripts", "--no-audit", "--no-fund")
     writeFileSync(modules, packages)
   }
   mkdirSync(cache, { recursive: true, mode: 0o700 })
