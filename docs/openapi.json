@@ -1,0 +1,973 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "Контур входа · серверная интеграция",
+    "version": "1.0.0",
+    "description": "Внешние сайты используют пустую группу и только собственные события. Максимум 65 536 байт на сообщение. Подписываются исходные байты UTF-8. Проверяйте подпись успешного ответа, включая подпись запроса в префиксе. Правила сериализации и обработки ошибок приведены в api.md."
+  },
+  "servers": [
+    {
+      "url": "https://console.example.test",
+      "description": "Замените на адрес собственного аналитического узла."
+    }
+  ],
+  "security": [
+    {
+      "SiteSignature": []
+    }
+  ],
+  "paths": {
+    "/v1/sync": {
+      "post": {
+        "operationId": "sync",
+        "summary": "Получить политику и команды отзыва сеансов",
+        "description": "Один источник состояния на сайт. Повторный запрос с принятой версией подтверждает её применение.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Site"
+          },
+          {
+            "$ref": "#/components/parameters/Time"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Подписанный ответ, связанный с подписью запроса.",
+            "headers": {
+              "X-ABM-Signature": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Signature"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          },
+          "default": {
+            "$ref": "#/components/responses/Statusdefault"
+          }
+        }
+      }
+    },
+    "/v1/assess": {
+      "post": {
+        "operationId": "assess",
+        "summary": "Получить рекомендацию для одной операции",
+        "description": "Сайт проверяет права пользователя до запроса. Решение относится только к переданным eid и версии.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Site"
+          },
+          {
+            "$ref": "#/components/parameters/Time"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Подписанный ответ, связанный с подписью запроса.",
+            "headers": {
+              "X-ABM-Signature": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Signature"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          },
+          "default": {
+            "$ref": "#/components/responses/Statusdefault"
+          }
+        }
+      }
+    },
+    "/v1/report": {
+      "post": {
+        "operationId": "report",
+        "summary": "Зафиксировать фактическое действие и исход",
+        "description": "Повторяют тот же отчёт. Допустимо завершение ожидания второго фактора.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Site"
+          },
+          {
+            "$ref": "#/components/parameters/Time"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Подписанный ответ, связанный с подписью запроса.",
+            "headers": {
+              "X-ABM-Signature": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Signature"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          },
+          "default": {
+            "$ref": "#/components/responses/Statusdefault"
+          }
+        }
+      }
+    },
+    "/v1/label": {
+      "post": {
+        "operationId": "label",
+        "summary": "Передать отметку владельца аккаунта",
+        "description": "Пара subject и eid должна принадлежать сайту. Неизвестное действие исключается из доверенной истории.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Site"
+          },
+          {
+            "$ref": "#/components/parameters/Time"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Подписанный ответ, связанный с подписью запроса.",
+            "headers": {
+              "X-ABM-Signature": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Signature"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          },
+          "default": {
+            "$ref": "#/components/responses/Statusdefault"
+          }
+        }
+      }
+    },
+    "/v1/forget": {
+      "post": {
+        "operationId": "forget",
+        "summary": "Удалить события субъекта на аналитическом узле",
+        "description": "До запроса остановите сбор, отзовите доступ и удалите очередь участника на стороне сайта.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Site"
+          },
+          {
+            "$ref": "#/components/parameters/Time"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Подписанный ответ, связанный с подписью запроса.",
+            "headers": {
+              "X-ABM-Signature": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Signature"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          },
+          "default": {
+            "$ref": "#/components/responses/Statusdefault"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SiteSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-ABM-Signature",
+        "description": "Шестнадцатеричный HMAC-SHA-256 в нижнем регистре. Префикс ABM/1, site, method, time и пустая строка для запроса либо подпись запроса для ответа. После каждого поля идёт LF. За префиксом следуют байты тела. Секрет не передаётся."
+      }
+    },
+    "parameters": {
+      "Site": {
+        "name": "X-ABM-Site",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Site"
+        }
+      },
+      "Time": {
+        "name": "X-ABM-Time",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]{10}$"
+        },
+        "description": "Секунды Unix. Расхождение с сервером до 60 секунд."
+      }
+    },
+    "schemas": {
+      "Site": {
+        "type": "string",
+        "enum": [
+          "shop",
+          "office"
+        ]
+      },
+      "Signature": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "Identifier": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "format": "uuid",
+        "description": "Канонический UUIDv4 в нижнем регистре."
+      },
+      "Version": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647
+      },
+      "LocalVersion": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "description": "Ноль допустим до первой успешной синхронизации и в отчёте о резервном действии."
+      },
+      "Operation": {
+        "type": "string",
+        "enum": [
+          "login",
+          "read",
+          "order",
+          "address",
+          "document",
+          "password",
+          "logout"
+        ]
+      },
+      "Action": {
+        "type": "string",
+        "enum": [
+          "allow",
+          "notice",
+          "challenge",
+          "deny"
+        ]
+      },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "rejected",
+          "denied",
+          "waiting",
+          "verified",
+          "expired",
+          "closed",
+          "forbidden"
+        ]
+      },
+      "Device": {
+        "type": "string",
+        "enum": [
+          "desktop",
+          "phone",
+          "tablet",
+          "unknown"
+        ]
+      },
+      "System": {
+        "type": "string",
+        "enum": [
+          "Windows",
+          "macOS",
+          "Android",
+          "iOS",
+          "Linux",
+          "unknown"
+        ]
+      },
+      "Browser": {
+        "type": "string",
+        "enum": [
+          "Firefox",
+          "Safari",
+          "Chrome",
+          "Edge",
+          "Opera",
+          "Yandex",
+          "unknown"
+        ]
+      },
+      "Pseudonym": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$",
+        "description": "Первые 128 бит HMAC-SHA-256 с локальным ключом псевдонимизации."
+      },
+      "SessionTime": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1099511627776,
+        "description": "Время Unix в секундах."
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sid",
+          "subject",
+          "os",
+          "browser",
+          "started",
+          "last",
+          "expires"
+        ],
+        "properties": {
+          "sid": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "os": {
+            "$ref": "#/components/schemas/System"
+          },
+          "browser": {
+            "$ref": "#/components/schemas/Browser"
+          },
+          "started": {
+            "$ref": "#/components/schemas/SessionTime"
+          },
+          "last": {
+            "$ref": "#/components/schemas/SessionTime"
+          },
+          "expires": {
+            "$ref": "#/components/schemas/SessionTime"
+          }
+        }
+      },
+      "Row": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Action"
+        },
+        "minItems": 5,
+        "maxItems": 5,
+        "description": "По порядку идут четыре диапазона оценки и резервное действие при недоступности анализатора."
+      },
+      "Rules": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "thresholds",
+          "matrix"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "observe",
+              "active"
+            ]
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "description": "Три строго возрастающих целочисленных порога."
+          },
+          "matrix": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "login",
+              "read",
+              "order",
+              "address",
+              "document",
+              "password"
+            ],
+            "properties": {
+              "login": {
+                "$ref": "#/components/schemas/Row"
+              },
+              "read": {
+                "$ref": "#/components/schemas/Row"
+              },
+              "order": {
+                "$ref": "#/components/schemas/Row"
+              },
+              "address": {
+                "$ref": "#/components/schemas/Row"
+              },
+              "document": {
+                "$ref": "#/components/schemas/Row"
+              },
+              "password": {
+                "$ref": "#/components/schemas/Row"
+              }
+            }
+          }
+        }
+      },
+      "SyncRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "closed",
+          "queue",
+          "lost"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/LocalVersion"
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "minItems": 0,
+            "maxItems": 100,
+            "description": "Только сеансы, фактически закрытые сайтом."
+          },
+          "queue": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "lost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            },
+            "minItems": 0,
+            "maxItems": 150,
+            "description": "Образец активных сеансов без токенов доступа."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "Полное число сеансов, не меньше длины sessions."
+          }
+        },
+        "if": {
+          "required": [
+            "sessions"
+          ],
+          "properties": {
+            "sessions": {
+              "minItems": 1
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "count"
+          ]
+        }
+      },
+      "SyncResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "rules",
+          "stop"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          },
+          "stop": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "minItems": 0,
+            "maxItems": 100,
+            "description": "Сайт должен отозвать эти сеансы."
+          }
+        }
+      },
+      "Event": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eid",
+          "sid",
+          "subject",
+          "at",
+          "op",
+          "device",
+          "os",
+          "browser",
+          "ip",
+          "network",
+          "region",
+          "simulated",
+          "group",
+          "failures",
+          "version",
+          "valid"
+        ],
+        "properties": {
+          "eid": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "Уникальный идентификатор операции. При повторной доставке остаётся прежним."
+          },
+          "sid": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "Псевдоним сеанса. Не содержит cookie или токен доступа."
+          },
+          "subject": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "Устойчивый псевдоним учётной записи в пределах сайта."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "(?:Z|\\+00:00)$",
+            "description": "Момент операции в UTC. Для новой оценки допускается возраст до 120 секунд, для доставки отчёта до 7 суток. Опережение до 60 секунд."
+          },
+          "op": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "device": {
+            "$ref": "#/components/schemas/Device"
+          },
+          "os": {
+            "$ref": "#/components/schemas/System"
+          },
+          "browser": {
+            "$ref": "#/components/schemas/Browser"
+          },
+          "ip": {
+            "$ref": "#/components/schemas/Pseudonym"
+          },
+          "network": {
+            "$ref": "#/components/schemas/Pseudonym"
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,3})?$",
+            "description": "Крупный регион, если достоверно известен и его обработка разрешена."
+          },
+          "simulated": {
+            "const": false
+          },
+          "group": {
+            "const": ""
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "version": {
+            "$ref": "#/components/schemas/LocalVersion"
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "Результат локальной проверки учётных данных."
+          }
+        }
+      },
+      "AssessRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/Event",
+            "properties": {
+              "version": {
+                "$ref": "#/components/schemas/Version"
+              }
+            }
+          }
+        }
+      },
+      "AssessResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eid",
+          "action",
+          "score",
+          "version"
+        ],
+        "properties": {
+          "eid": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "ReportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event",
+          "actual",
+          "outcome",
+          "fallback"
+        ],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "actual": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "fallback": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "verified"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "actual": {
+                  "const": "challenge"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "actual": {
+                  "const": "deny"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "denied",
+                    "rejected",
+                    "forbidden",
+                    "expired"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "fallback": {
+                  "const": false
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "event": {
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/Version"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "LabelRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject",
+          "eid",
+          "label"
+        ],
+        "properties": {
+          "subject": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "eid": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "unknown"
+            ]
+          }
+        }
+      },
+      "ForgetRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject"
+        ],
+        "properties": {
+          "subject": {
+            "$ref": "#/components/schemas/Identifier"
+          }
+        }
+      },
+      "Receipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "received"
+        ],
+        "properties": {
+          "received": {
+            "const": true
+          }
+        }
+      }
+    },
+    "responses": {
+      "Status400": {
+        "description": "Неверная структура, время или версия сообщения, конфликт идентификатора либо ранее удалённый субъект."
+      },
+      "Status403": {
+        "description": "Не удалось проверить сайт, время или подпись запроса."
+      },
+      "Status404": {
+        "description": "Метод или служба отсутствует на этом узле."
+      },
+      "Status413": {
+        "description": "Тело запроса превышает 65 536 байт."
+      },
+      "Status415": {
+        "description": "Ожидался Content-Type application/json."
+      },
+      "Status503": {
+        "description": "Анализатор временно недоступен. На локальном стенде включена имитация паузы."
+      },
+      "Statusdefault": {
+        "description": "Ответ с ошибкой. Не использовать как решение или подтверждение доставки."
+      }
+    }
+  }
+}

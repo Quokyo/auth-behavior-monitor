@@ -30,6 +30,7 @@ jobs:
       - run: python scripts/reference_check.py
       - run: python -m pytest -q
       - run: python scripts/smoke.py
+      - run: python scripts/integration_check.py
       - run: python scripts/resilience.py
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
