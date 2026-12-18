@@ -95,3 +95,20 @@ def test_rehearsal_does_not_follow_links(monkeypatch, tmp_path):
     marker.write_text(link.name, encoding="ascii")
     studio.discard_trials(root)
     assert marker.exists() and link.is_symlink()
+
+
+def test_breakdown_is_the_same_as_the_score(capsys):
+    from sentinel import rules
+
+    assert set(rules.TITLES) == set(rules.WEIGHTS)
+    samples = list(lesson.walkthrough())
+    for (_, _, risk, _, _), raw in zip(samples, [8, 5, 116], strict=True):
+        points = rules.contributions(risk["features"])
+        assert [rules.TITLES[k] for k in points] == risk["reasons"]
+        assert sum(points.values()) == raw
+        assert min(100, raw) == risk["score"]
+    assert rules.contributions({key: 0 for key in rules.TITLES}) == {}
+    lesson.main()
+    printed = capsys.readouterr().out
+    assert "18 + 15 + 10 + 18 + 5 + 50 = 116" in printed
+    assert "Изменился IP (+5)" in printed

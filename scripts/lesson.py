@@ -52,7 +52,18 @@ def walkthrough():
 def main():
     for title, event, risk, shop, office in walkthrough():
         print(f"\n{title}")
-        print("  Признаки:", ", ".join(risk["reasons"]) or "нет")
+        points = rules.contributions(risk["features"])
+        print(
+            "  Признаки:",
+            ", ".join(f"{rules.TITLES[k]} (+{v})" for k, v in points.items()) or "нет",
+        )
+        if len(points) > 1:
+            print(
+                "  Сумма до ограничения:",
+                " + ".join(map(str, points.values())),
+                "=",
+                sum(points.values()),
+            )
         print("  Балл:", risk["score"], "из 100. Это шкала правил, не вероятность.")
         print(
             "  Правило IP:",

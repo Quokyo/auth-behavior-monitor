@@ -19,6 +19,25 @@ TITLES = {
 }
 
 
+WEIGHTS = {
+    "device": 18,
+    "os": 15,
+    "browser": 10,
+    "region": 25,
+    "network": 18,
+    "ip": 5,
+    "hour": 16,
+    "handoff": 50,
+    "failed": 32,
+    "cold": 8,
+}
+
+
+def contributions(features):
+    """Keep the same order as the reported reasons and omit inactive flags."""
+    return {key: WEIGHTS[key] * value for key, value in features.items() if value}
+
+
 def defaults(site):
     if site not in SITES:
         raise ValueError("Неизвестный сайт")
@@ -101,19 +120,7 @@ def evaluate(e, history):
         )
     )
     f["failed"] = int(e.get("failures", 0) >= 3)
-    weights = {
-        "device": 18,
-        "os": 15,
-        "browser": 10,
-        "region": 25,
-        "network": 18,
-        "ip": 5,
-        "hour": 16,
-        "handoff": 50,
-        "failed": 32,
-        "cold": 8,
-    }
-    score = min(100, sum(weights[k] * v for k, v in f.items()))
+    score = min(100, sum(contributions(f).values()))
     return {
         "score": score,
         "features": f,
