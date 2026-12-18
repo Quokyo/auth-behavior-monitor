@@ -24,6 +24,8 @@ import { Mark, SessionProvider, useApp, Warning, type Reply } from "./client"
 import { names, scenarios } from "./types"
 import Dashboard from "./Dashboard"
 import "./style.css"
+import "./sites.css"
+import Sites from "./Sites"
 
 export function Mode() {
   const { state } = useApp()
@@ -388,23 +390,6 @@ function SignIn() {
     </div>
   )
 }
-function Site() {
-  const { state } = useApp()
-  return (
-    <div className="siteContent">
-      <div className="between">
-        <Brand />
-        <Mode />
-        <Logout />
-      </div>
-      <div className="panel stack">
-        <h1>{state.user!.username}</h1>
-        <p>Учебный сеанс открыт</p>
-        <Scenario />
-      </div>
-    </div>
-  )
-}
 function App() {
   const { state } = useApp()
   useEffect(() => {
@@ -417,7 +402,7 @@ function App() {
       ) : state.service === "console" ? (
         <Dashboard key={state.user.sid} />
       ) : (
-        <Site />
+        <Sites key={state.user.sid} />
       )}
     </div>
   )

@@ -1,0 +1,917 @@
+.shop:not(.badgeIcon) {
+  --accent: #bb4b19;
+  --ink: #25251f;
+  --sub: #746e66;
+  --bg: #fcfbf8;
+  --line: #e6e2db;
+  --tint: #fff0df;
+  --brand: #25251f;
+}
+.office:not(.badgeIcon) {
+  --accent: #096655;
+  --ink: #152e2d;
+  --sub: #5e726f;
+  --bg: #f4f7f5;
+  --line: #dce7e1;
+  --tint: #d9f3ea;
+  --brand: #073e38;
+}
+.shop .cover {
+  background: radial-gradient(ellipse at 38% 59%, #554b3c 0, #362c29 48%, #231e1b 92%);
+}
+.office .cover {
+  background: radial-gradient(ellipse at 38% 59%, #195c50 0, #0e4038 48%, #082b2e 92%);
+}
+.shop .cover .radar {
+  filter: hue-rotate(160deg);
+}
+.office .cover .radar {
+  filter: hue-rotate(-59deg);
+}
+.shop .cover .eyebrow,
+.shop .cover footer {
+  color: #ffbc83;
+}
+.office .cover .eyebrow,
+.office .cover footer {
+  color: #99dec8;
+}
+.shop .cover p,
+.office .cover p {
+  color: #ffffffce;
+}
+.trainingApp {
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.frame {
+  width: min(1210px, 92%);
+  margin-inline: auto;
+}
+.trainingBar {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--sub);
+}
+.trainingBar .frame {
+  min-height: 42px;
+}
+.trainingBar .mode,
+.trainingBar .scenario {
+  color: inherit;
+  font-weight: 590;
+  font-size: 11px;
+}
+.trainingBar .scenario select {
+  border-radius: 0;
+  padding: 4px 14px 4px 0;
+  font-size: 11px;
+  min-width: 193px;
+}
+.trainingBar .scenario select:focus {
+  box-shadow: 0 2px var(--accent);
+}
+.siteNav {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.siteNav .frame {
+  min-height: 78px;
+  gap: 46px;
+}
+.siteNav .brand {
+  font-size: 25px;
+  letter-spacing: -0.06em;
+  gap: 9px;
+}
+.siteNav nav {
+  display: flex;
+  gap: 5px;
+}
+.siteNav nav button,
+.profileButton {
+  color: var(--sub);
+  padding: 10px 15px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 680;
+  min-height: 42px;
+}
+.siteNav nav button:hover,
+.siteNav .profileButton:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+.siteNav nav .current,
+.siteNav .profileButton.current {
+  color: var(--accent);
+  background: var(--tint);
+}
+.siteNav nav button b {
+  font: 500 11px var(--mono);
+  color: #fff;
+  background: var(--accent);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.siteAccount {
+  margin-left: auto;
+  gap: 8px;
+  min-width: 0;
+}
+.profileButton {
+  background: var(--bg);
+  padding-inline: 14px;
+  max-width: 200px;
+  min-width: 0;
+}
+.profileButton span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trainingApp > footer {
+  border-top: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 12px;
+  padding: 24px 0 32px;
+  margin-top: auto;
+}
+.siteBody {
+  padding-block: 29px 49px;
+}
+.siteCard {
+  background: white;
+  padding: 25px 27px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-width: 0;
+}
+.siteCard p {
+  font-size: 13px;
+}
+.siteCard.stack > button {
+  margin-top: auto;
+}
+.gridTwo,
+.basketGrid,
+.officeLayout,
+.productGrid,
+.docGrid,
+.bagLine {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.gridTwo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.basketGrid {
+  grid-template-columns: minmax(0, 1.8fr) minmax(270px, 1fr);
+}
+.accountPage {
+  max-width: 1050px;
+  margin: 0 auto;
+  width: 100%;
+}
+.sessionLine {
+  padding: 14px 0;
+}
+.sessionLine + .sessionLine,
+.orderLine + .orderLine {
+  border-top: 1px solid var(--line);
+}
+.sessionLine p {
+  font-size: 12px;
+}
+.sessionLine svg,
+.accountPage h2 svg {
+  color: var(--accent);
+  width: 21px;
+}
+.orderLine {
+  padding: 10px 0;
+}
+.store {
+  gap: 24px;
+}
+.heroProduct {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 0 6%;
+  background:
+    radial-gradient(circle at 73% 45%, #fff3dacc 0 14%, transparent 14.2%),
+    linear-gradient(112deg, #f9ebd8 10%, #f1d6b7 58%, #eac39a);
+  border-radius: 26px;
+  overflow: hidden;
+  position: relative;
+}
+.heroProduct > div {
+  padding-block: 37px;
+  position: relative;
+  z-index: 1;
+}
+.heroProduct h1 {
+  font-size: clamp(36px, 4vw, 60px);
+  letter-spacing: -0.063em;
+  margin: 7px 0 14px;
+  font-weight: 780;
+}
+.heroProduct .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  color: #88431d;
+}
+.heroProduct .eyebrow span {
+  background: #d76023;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.heroProduct p {
+  max-width: 330px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #685342;
+  margin-bottom: 24px;
+}
+.blackBtn {
+  padding: 13px 22px;
+  background: #282722;
+  border-radius: 30px;
+  color: white;
+  font-size: 14px;
+  gap: 16px;
+}
+.blackBtn:hover {
+  background: #4b4036;
+}
+.productArt {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 250px;
+  object-fit: contain;
+}
+.heroProduct .productArt {
+  height: 308px;
+  max-height: 330px;
+  transform: rotate(8deg) scale(1.02) translateX(1%);
+}
+.storeHead {
+  margin-top: 11px;
+}
+.storeHead h2 {
+  font-size: 29px;
+  letter-spacing: -0.05em;
+}
+.storeHead sup {
+  font-size: 13px;
+  color: var(--sub);
+}
+.storeHead .search {
+  max-width: 260px;
+}
+.storeHead input,
+.storeHead select {
+  border-color: var(--line);
+  border-radius: 30px;
+  padding-block: 11px;
+  background: white;
+}
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.categories button {
+  border: 1px solid var(--line);
+  font-size: 13px;
+  background: white;
+  padding: 9px 18px;
+  font-weight: 660;
+  border-radius: 30px;
+}
+.categories .on,
+.categories button:hover {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.productGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 33px 21px;
+}
+.product {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  align-items: stretch;
+}
+.artPanel {
+  background: #f1efea;
+  width: 100%;
+  padding: 14px;
+  border-radius: 17px;
+  overflow: hidden;
+}
+.product:nth-child(3n + 2) .artPanel {
+  background: #f1ede5;
+}
+.product:nth-child(3n + 3) .artPanel {
+  background: #f5eee4;
+}
+.product .artPanel .productArt {
+  transition: transform 0.32s ease-out;
+}
+.product .artPanel:hover .productArt {
+  transform: scale(1.07);
+}
+.product > div {
+  padding-inline: 3px;
+}
+.product > div > div > button {
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+.product > div p {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.product b {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.addCart,
+.units {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  border-radius: 22px;
+  background: #f2eee5;
+  color: var(--ink);
+  font-weight: 730;
+  font-size: 13px;
+  gap: 7px;
+}
+.addCart {
+  width: 37px;
+  height: 37px;
+  border: 1px solid var(--line);
+}
+.units button {
+  width: 33px;
+  height: 36px;
+}
+.units button svg {
+  width: 15px;
+}
+.addCart:hover,
+.units button:hover {
+  color: var(--accent);
+}
+.bagLine {
+  grid-template-columns: 98px minmax(0, 1fr) auto 84px auto;
+  gap: 14px;
+  align-items: center;
+}
+.bagLine .productArt {
+  background: #f5f2eb;
+  border-radius: 10px;
+}
+.bagLine > b {
+  text-align: right;
+}
+.officeLayout {
+  grid-template-columns: 214px minmax(0, 1fr);
+  gap: 44px;
+  margin-top: 15px;
+}
+.folders {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.folders .eyebrow {
+  color: var(--sub);
+  margin: 7px 14px 10px;
+}
+.folders button {
+  justify-content: flex-start;
+  font-size: 14px;
+  gap: 13px;
+  font-weight: 610;
+  padding: 12px 15px;
+  border-radius: 9px;
+  color: #51645f;
+}
+.folders button:hover,
+.folders .on {
+  background: #dfefe8;
+  color: #0b6554;
+}
+.folders button span {
+  margin-left: auto;
+  font: 500 12px var(--mono);
+}
+.roleNote {
+  padding: 20px 16px;
+  margin-top: 25px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 13px;
+}
+.roleNote svg {
+  display: block;
+  width: 21px;
+  color: var(--accent);
+  margin-bottom: 13px;
+}
+.roleNote p {
+  margin-top: 5px;
+  font-size: 12px;
+}
+.docSpace .eyebrow {
+  color: var(--accent);
+  margin-bottom: 9px;
+}
+.docSpace h1 {
+  font-size: 35px;
+  letter-spacing: -0.05em;
+}
+.docSpace .inputIcon input {
+  border-color: var(--line);
+  font-size: 14px;
+  padding-block: 12px;
+}
+.docGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.docItem {
+  display: flex;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 17px;
+  padding: 10px;
+  text-align: left;
+}
+.docItem:hover {
+  border-color: #72bcaa;
+  box-shadow: 0 4px 16px #10402408;
+}
+.docArt {
+  height: 120px;
+  border-radius: 11px;
+  overflow: hidden;
+  position: relative;
+  background: var(--art);
+  color: var(--pen);
+}
+.docArt:before,
+.docArt:after {
+  content: "";
+  display: block;
+  width: 167px;
+  height: 167px;
+  position: absolute;
+  right: -20px;
+  bottom: -84px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 4px,
+    currentColor 4px 5px,
+    transparent 5px 8px
+  );
+  opacity: 0.37;
+}
+.docArt:after {
+  transform: translate(-45px, -33px);
+  opacity: 0.22;
+}
+.pattern0 {
+  --art: #dcefe4;
+  --pen: #1e7463;
+}
+.pattern1 {
+  --art: #eee7fa;
+  --pen: #7054a0;
+}
+.pattern2 {
+  --art: #f9ecd4;
+  --pen: #a96021;
+}
+.pattern3 {
+  --art: #dfecf8;
+  --pen: #346493;
+}
+.docArt svg {
+  position: absolute;
+  width: 37px;
+  height: 37px;
+  top: 21px;
+  left: 19px;
+  stroke-width: 1.45;
+}
+.docArt > span {
+  position: absolute;
+  left: 19px;
+  bottom: 15px;
+  font: 500 12px var(--mono);
+}
+.docSummary {
+  padding-inline: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.docSummary strong {
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.docSummary p {
+  font-size: 12px;
+  font-weight: 570;
+  margin-top: 6px;
+}
+.docItem > .between {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--accent);
+  padding: 9px 8px 6px;
+}
+.docGrid.listed {
+  grid-template-columns: 100%;
+  gap: 9px;
+}
+.listed .docItem {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 55px minmax(0, 1fr) auto;
+}
+.listed .docArt {
+  height: 55px;
+}
+.listed .docArt:before,
+.listed .docArt:after,
+.listed .docArt span {
+  display: none;
+}
+.listed .docArt svg {
+  top: 14px;
+  left: 14px;
+  width: 27px;
+  height: 27px;
+}
+.listed .docItem > .between {
+  margin: 0;
+}
+.paper {
+  background: #f6f9f8;
+  padding: 22px 24px;
+  line-height: 1.8;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fileInput {
+  position: relative;
+  cursor: pointer;
+  flex-direction: row;
+}
+.fileInput input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fileInput:focus-within {
+  outline: 2px solid var(--accent);
+}
+.trash {
+  color: #bd2d39;
+}
+@media (max-width: 1050px) {
+  .siteNav .frame {
+    gap: 22px;
+  }
+  .siteNav nav button,
+  .profileButton {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .productGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .officeLayout {
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 24px;
+  }
+  .docGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bagLine {
+    grid-template-columns: 64px minmax(0, 1fr) auto auto;
+    gap: 8px 12px;
+  }
+  .bagLine > .icon {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .bagLine > b {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+  }
+  .bagLine .productArt,
+  .bagLine .units {
+    grid-row: span 2;
+  }
+  .siteAccount {
+    gap: 4px;
+  }
+}
+@media (max-width: 820px) {
+  .trainingBar .frame > .row {
+    display: none;
+  }
+  .siteNav .frame {
+    flex-wrap: wrap;
+    gap: 9px;
+    min-height: 0;
+    padding-block: 12px;
+  }
+  .siteNav nav {
+    order: 3;
+    flex: 0 0 100%;
+  }
+  .siteNav .brand {
+    font-size: 21px;
+  }
+  .siteNav nav button {
+    min-height: 36px;
+    padding: 8px 14px;
+    gap: 6px;
+  }
+  .trainingBar .scenario > span,
+  .trainingBar .scenario > svg:first-child {
+    display: none;
+  }
+  .profileButton {
+    max-width: 150px;
+  }
+  .heroProduct h1 {
+    font-size: 36px;
+  }
+  .heroProduct p {
+    font-size: 13px;
+  }
+  .gridTwo,
+  .basketGrid,
+  .officeLayout {
+    grid-template-columns: 100%;
+  }
+  .folders {
+    display: flex;
+    overflow: auto;
+    gap: 5px;
+  }
+  .folders > div {
+    display: none;
+  }
+  .folders button {
+    font-size: 12px;
+    gap: 6px;
+    padding: 9px 11px;
+    white-space: nowrap;
+  }
+  .folders button svg {
+    width: 15px;
+  }
+  .officeLayout {
+    margin-top: 0;
+  }
+  .siteCard {
+    padding: 18px;
+  }
+  .siteBody {
+    padding-block: 20px 32px;
+  }
+  .productGrid {
+    gap: 25px 14px;
+  }
+  .product > div > div > button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 630px) {
+  .frame {
+    width: 92%;
+  }
+  .productGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 12px;
+  }
+  .heroProduct {
+    border-radius: 19px;
+    grid-template-columns: 56fr 44fr;
+    padding-inline: 5%;
+  }
+  .heroProduct h1 {
+    font-size: 30px;
+    line-height: 1.04;
+    margin: 11px 0;
+  }
+  .heroProduct > div {
+    padding-block: 26px;
+  }
+  .heroProduct .eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+  .heroProduct p {
+    font-size: 12px;
+    margin-bottom: 17px;
+  }
+  .heroProduct .productArt {
+    height: 187px;
+    transform: scale(1.4) translateX(1%);
+  }
+  .blackBtn {
+    font-size: 12px;
+    padding: 10px 13px;
+    gap: 8px;
+  }
+  .store {
+    gap: 15px;
+  }
+  .storeHead > .row {
+    width: 100%;
+    align-items: stretch;
+    gap: 7px;
+  }
+  .storeHead .search {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .storeHead .search input,
+  .storeHead select {
+    font-size: 12px;
+  }
+  .storeHead .search input {
+    padding-left: 34px;
+    padding-right: 9px;
+  }
+  .storeHead .search > svg {
+    width: 15px;
+    left: 11px;
+  }
+  .categories {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .categories button {
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+  .artPanel {
+    padding: 6px;
+    border-radius: 12px;
+  }
+  .product > div > div > button {
+    font-size: 13px;
+    min-height: 39px;
+    align-items: flex-start;
+  }
+  .product {
+    gap: 8px;
+  }
+  .product b {
+    font-size: 15px;
+  }
+  .product > div {
+    gap: 6px;
+  }
+  .addCart {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+  .units {
+    gap: 0;
+    min-height: 32px;
+  }
+  .units button {
+    width: 28px;
+    height: 32px;
+  }
+  .bagLine {
+    grid-template-columns: 50px 1fr auto auto;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .bagLine .units {
+    grid-row: 2;
+    grid-column: 3/5;
+  }
+  .bagLine > div:nth-child(2) {
+    grid-column: 2/4;
+  }
+  .docSpace h1 {
+    font-size: 27px;
+  }
+  .docSpace .eyebrow {
+    font-size: 9px;
+  }
+  .docGrid {
+    gap: 12px;
+  }
+  .docItem {
+    padding: 7px;
+    gap: 13px;
+  }
+  .docArt {
+    height: 91px;
+  }
+  .docArt > svg {
+    width: 29px;
+    height: 29px;
+    top: 14px;
+    left: 14px;
+  }
+  .docArt:before,
+  .docArt:after {
+    right: -85px;
+  }
+  .docSummary {
+    padding-inline: 5px;
+  }
+  .docSummary strong {
+    font-size: 14px;
+  }
+  .docSummary p,
+  .docItem > .between {
+    font-size: 10px;
+  }
+  .docItem > .between {
+    padding: 4px;
+  }
+  .listed .docItem {
+    gap: 6px;
+  }
+  .listed .docItem > .between > span,
+  .docItem .pill + svg {
+    display: none;
+  }
+  .docItem .pill {
+    font-size: 10px;
+  }
+  .paper {
+    padding: 13px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .trainingBar .mode {
+    display: none;
+  }
+  .trainingBar .frame {
+    justify-content: center;
+  }
+  .siteAccount .profileButton {
+    max-width: 95px;
+  }
+  .siteNav nav button {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .heroProduct h1 {
+    font-size: 26px;
+  }
+  .product > div:last-child {
+    flex-wrap: wrap;
+  }
+}
